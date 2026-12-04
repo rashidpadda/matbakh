@@ -1,0 +1,580 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useLocale } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
+import { deleteDish, saveBranchSettings, saveDish, saveOfferList, setAdminOrderStatus, setDishAvailability, setDishPrice, uploadDishImage } from "@/app/actions/admin";
+import { createBrowserSupabase } from "@/lib/supabase-browser";
+import { categories } from "@/lib/seed-data";
+import { formatAed, formatWhen, isTodayInDubai } from "@/lib/format";
+import { whatsappLink } from "@/lib/whatsapp";
+import { btnGhost, btnPrimary, fieldClass } from "@/lib/styles";
+import type { BranchSettings, Locale, MenuItem, Offer, OrderRecord, OrderStatus } from "@/lib/types";
+
+const tabs = ["menu", "offers", "orders", "settings"] as const;
+type Tab = (typeof tabs)[number];
+const tagOptions = ["bestseller", "chicken", "mutton", "spicy"] as const;
+const orderStatuses: OrderStatus[] = ["new", "preparing", "out_for_delivery", "delivered", "cancelled"];
+
+const blankDish = {
+  id: "",
+  name_en: "",
+  name_ar: "",
+  description_en: "",
+  description_ar: "",
+  category_id: categories[0].id as string,
+  image_url: null as string | null,
+  base_price_aed: 10,
+  is_deg_or_catering: false,
+  serves_pax: "1 person",
+  serves_pax_ar: "شخص واحد",
+  is_available: true,
+  tags: [] as string[],
+  previousTags: [] as string[],
+};
+
+export function AdminDesk({
+  initialItems,
+  initialOrders,
+  initialOffers,
+  initialBranch,
+  mode,
+}: {
+  initialItems: MenuItem[];
+  initialOrders: OrderRecord[];
+  initialOffers: Offer[];
+  initialBranch: BranchSettings;
+  mode: "session" | "service" | "file";
+}) {
+  const locale = useLocale() as Locale;
+  const ar = locale === "ar";
+  const tx = (en: string, arabic: string) => (ar ? arabic : en);
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>("menu");
+  const [items, setItems] = useState(initialItems);
+  const [orders, setOrders] = useState(initialOrders);
+  const [offers, setOffers] = useState(initialOffers);
+  const [branch, setBranch] = useState(initialBranch);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState<typeof blankDish | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [offerEdit, setOfferEdit] = useState<Offer | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => setItems(initialItems), [initialItems]);
+  useEffect(() => setOrders(initialOrders), [initialOrders]);
+  useEffect(() => setOffers(initialOffers), [initialOffers]);
+  useEffect(() => setBranch(initialBranch), [initialBranch]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => void refreshOrders(), 8000);
+    const supabase = createBrowserSupabase();
+    if (!supabase) return () => window.clearInterval(timer);
+    const channel = supabase
+      .channel("admin-orders")
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => void refreshOrders())
+      .subscribe();
+    return () => {
+      window.clearInterval(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
+  async function refreshOrders() {
+    const response = await fetch("/api/orders", { cache: "no-store" });
+    if (!response.ok) return;
+    const body = (await response.json()) as { orders: OrderRecord[] };
+    setOrders(body.orders);
+  }
+
+  const today = orders.filter((order) => isTodayInDubai(order.created_at) && order.order_status !== "cancelled");
+  const revenue = today.filter((order) => order.payment_method === "cod" || order.payment_status === "paid").reduce((sum, order) => sum + order.total_aed, 0);
+  const visibleOrders = orders.filter((order) => {
+    if (statusFilter !== "all" && order.order_status !== statusFilter) return false;
+    const haystack = `${order.order_number} ${order.customer_name} ${order.customer_phone} ${order.delivery_area}`.toLowerCase();
+    return haystack.includes(query.trim().toLowerCase());
+  });
+
+  async function toggle(item: MenuItem) {
+    const next = !item.is_available;
+    setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, is_available: next } : entry)));
+    const result = await setDishAvailability(item.id, next);
+    if (!result.ok) {
+      setItems((current) => current.map((entry) => (entry.id === item.id ? item : entry)));
+      setNotice(result.error);
+    }
+  }
+
+  async function savePrice(item: MenuItem, value: string) {
+    const result = await setDishPrice(item.id, Number(value));
+    setNotice(result.ok ? tx("Saved", "تم الحفظ") : result.error);
+    if (result.ok) {
+      setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, base_price_aed: Number(value) } : entry)));
+      router.refresh();
+    }
+  }
+
+  async function remove(item: MenuItem) {
+    const confirmed = window.confirm(tx(`Delete ${item.name_en}?`, `حذف ${item.name_ar}؟`));
+    if (!confirmed) return;
+    const result = await deleteDish(item.id);
+    setNotice(result.ok ? tx("Deleted", "تم الحذف") : result.error);
+    if (result.ok) {
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      router.refresh();
+    }
+  }
+
+  async function submitDish(event: React.FormEvent) {
+    event.preventDefault();
+    if (!editing) return;
+    setPending(true);
+    let imageUrl = editing.image_url;
+    if (file) {
+      const body = new FormData();
+      body.set("file", file);
+      const uploaded = await uploadDishImage(body);
+      if (!uploaded.ok) {
+        setPending(false);
+        setNotice(uploaded.error);
+        return;
+      }
+      imageUrl = uploaded.url;
+    }
+    const result = await saveDish({
+      ...editing,
+      id: editing.id || undefined,
+      image_url: imageUrl,
+      takenSlugs: items.map((item) => item.slug),
+    });
+    setPending(false);
+    setNotice(result.ok ? tx("Saved", "تم الحفظ") : result.error);
+    if (result.ok) {
+      setEditing(null);
+      setFile(null);
+      router.refresh();
+    }
+  }
+
+  async function submitOffers(next: Offer[]) {
+    const result = await saveOfferList(next);
+    setNotice(result.ok ? tx("Saved", "تم الحفظ") : "error" in result ? result.error : "save");
+    if (result.ok) {
+      setOffers(next);
+      setOfferEdit(null);
+      router.refresh();
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6">
+      <h1 className="text-3xl font-semibold tracking-tight text-ink">{tx("Restaurant desk", "مكتب المطعم")}</h1>
+      <p className="mt-2 max-w-2xl text-sm text-mute">
+        {mode === "file"
+          ? tx("Saving on this computer until this kitchen’s branch is in Supabase.", "الحفظ على هذا الجهاز إلى أن يُضاف فرع المطبخ في Supabase.")
+          : tx("Changes go to Supabase and refresh the live site.", "التعديلات تذهب إلى Supabase وتظهر في الموقع.")}
+      </p>
+      <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+        {tabs.map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${tab === key ? "bg-ink text-white" : "bg-white text-ink"}`}
+          >
+            {label(key, ar)}
+          </button>
+        ))}
+      </div>
+      {notice ? <p className="mt-4 text-sm font-semibold text-ink">{notice}</p> : null}
+
+      {tab === "menu" ? (
+        <section className="mt-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-sm text-mute">{tx(`${items.filter((item) => !item.is_available).length} sold out`, `${items.filter((item) => !item.is_available).length} نفد`)}</p>
+            <button type="button" className={btnPrimary} onClick={() => { setFile(null); setEditing({ ...blankDish }); }}>
+              {tx("Add dish", "أضف طبقاً")}
+            </button>
+          </div>
+          <div className="space-y-3">
+            {items.map((item) => (
+              <article key={item.id} className="rounded-2xl border border-line bg-white p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-ink">{ar ? item.name_ar : item.name_en}</p>
+                    <p className="text-xs text-mute">{ar ? item.name_en : item.name_ar}</p>
+                  </div>
+                  <button type="button" onClick={() => void toggle(item)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${item.is_available ? "bg-emerald-50 text-emerald-800" : "bg-saffron-tint text-saffron-hover"}`}>
+                    {item.is_available ? tx("In stock", "متوفر") : tx("Sold out", "نفد")}
+                  </button>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <label className="text-xs font-semibold text-mute">
+                    AED
+                    <input id={`price-${item.id}`} className={`${fieldClass} mt-1 w-28`} defaultValue={item.base_price_aed} inputMode="decimal" />
+                  </label>
+                  <button type="button" className="text-sm font-semibold text-saffron" onClick={() => void savePrice(item, (document.getElementById(`price-${item.id}`) as HTMLInputElement).value)}>
+                    {tx("Save", "حفظ")}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-sm font-semibold text-ink"
+                    onClick={() => {
+                      setFile(null);
+                      setEditing({
+                        id: item.id,
+                        name_en: item.name_en,
+                        name_ar: item.name_ar,
+                        description_en: item.description_en,
+                        description_ar: item.description_ar,
+                        category_id: item.category_id,
+                        image_url: item.image_url,
+                        base_price_aed: item.base_price_aed,
+                        is_deg_or_catering: item.is_deg_or_catering,
+                        serves_pax: item.serves_pax,
+                        serves_pax_ar: item.serves_pax_ar,
+                        is_available: item.is_available,
+                        tags: item.tags.filter((tag) => tagOptions.includes(tag as (typeof tagOptions)[number])),
+                        previousTags: item.tags,
+                      });
+                    }}
+                  >
+                    {tx("Edit", "تعديل")}
+                  </button>
+                  <button type="button" className="text-sm font-semibold text-[#e31c23]" onClick={() => void remove(item)}>
+                    {tx("Delete", "حذف")}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {tab === "offers" ? (
+        <section className="mt-5 space-y-3">
+          <button
+            type="button"
+            className={btnPrimary}
+            onClick={() =>
+              setOfferEdit({
+                id: "",
+                title_en: "",
+                title_ar: "",
+                subtitle_en: "",
+                subtitle_ar: "",
+                badge_en: "",
+                badge_ar: "",
+                original_price_aed: null,
+                offer_price_aed: null,
+                image_url: null,
+                cta_type: "whatsapp",
+                menu_item_id: null,
+                whatsapp_text_en: "",
+                whatsapp_text_ar: "",
+                is_active: true,
+                sort_order: offers.length,
+              })
+            }
+          >
+            {tx("Add offer", "أضف عرضاً")}
+          </button>
+          {offers.map((offer) => (
+            <article key={offer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4">
+              <div>
+                <p className="font-semibold">{ar ? offer.title_ar : offer.title_en}</p>
+                <p className="text-xs text-mute">{offer.is_active ? tx("Active", "ظاهر") : tx("Hidden", "مخفي")} · {offer.cta_type === "cart" ? tx("Cart", "السلة") : "WhatsApp"}</p>
+              </div>
+              <div className="flex gap-3 text-sm font-semibold">
+                <button type="button" onClick={() => setOfferEdit(offer)}>{tx("Edit", "تعديل")}</button>
+                <button type="button" className="text-[#e31c23]" onClick={() => void submitOffers(offers.filter((entry) => entry.id !== offer.id))}>{tx("Delete", "حذف")}</button>
+              </div>
+            </article>
+          ))}
+        </section>
+      ) : null}
+
+      {tab === "orders" ? (
+        <section className="mt-5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Stat label={tx("Orders today", "طلبات اليوم")} value={String(today.length)} />
+            <Stat label={tx("Revenue today", "إيراد اليوم")} value={formatAed(revenue, locale)} />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <input className={`${fieldClass} max-w-xs`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("Search name, phone, SHJ", "ابحث بالاسم أو الهاتف")} />
+            <select className={`${fieldClass} max-w-[12rem]`} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as OrderStatus | "all")}>
+              <option value="all">{tx("All statuses", "كل الحالات")}</option>
+              {orderStatuses.map((status) => (
+                <option key={status} value={status}>{statusLabel(status, ar)}</option>
+              ))}
+            </select>
+          </div>
+          <div className="mt-4 space-y-3">
+            {visibleOrders.length === 0 ? <p className="text-sm text-mute">{tx("No matching orders.", "لا توجد طلبات.")}</p> : null}
+            {visibleOrders.map((order) => (
+              <article key={order.id} className="rounded-2xl border border-line bg-white p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">{order.order_number}</p>
+                    <p className="text-sm">{order.customer_name}</p>
+                    <p className="text-xs text-mute">{formatWhen(order.created_at, locale)} · {order.payment_method === "cod" ? tx("Cash", "كاش") : "Stripe"} · {formatAed(order.total_aed, locale)}</p>
+                  </div>
+                  <select
+                    className={`${fieldClass} max-w-[12rem]`}
+                    value={order.order_status}
+                    onChange={async (event) => {
+                      const status = event.target.value as OrderStatus;
+                      const result = await setAdminOrderStatus(order.id, status);
+                      if (result.ok) setOrders((current) => current.map((entry) => (entry.id === order.id ? result.order : entry)));
+                      else setNotice(result.error);
+                    }}
+                  >
+                    {orderStatuses.map((status) => (
+                      <option key={status} value={status}>{statusLabel(status, ar)}</option>
+                    ))}
+                  </select>
+                </div>
+                <p className="mt-2 text-sm text-mute">{order.delivery_area} · {order.delivery_address}</p>
+                <div className="mt-2 flex flex-wrap gap-3 text-sm font-semibold">
+                  <a href={`tel:+${order.customer_phone.replace(/\D/g, "")}`}>{tx("Call", "اتصال")}</a>
+                  <a href={whatsappLink(`${order.order_number}`, order.customer_phone)} target="_blank" rel="noreferrer">WhatsApp</a>
+                </div>
+                <ul className="mt-3 space-y-1 text-sm">
+                  {order.items.map((line, index) => (
+                    <li key={`${order.id}-${index}`}>
+                      {ar ? line.name_ar : line.name_en}
+                      {line.portion_label_en ? ` · ${ar ? line.portion_label_ar : line.portion_label_en}` : ""}
+                      {line.spice ? ` · ${line.spice}` : ""} × {line.quantity}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {tab === "settings" ? (
+        <form
+          className="mt-5 space-y-3 rounded-2xl border border-line bg-white p-4"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const result = await saveBranchSettings(branch);
+            setNotice(result.ok ? tx("Saved", "تم الحفظ") : result.error);
+            if (result.ok) router.refresh();
+          }}
+        >
+          <Field label={tx("Name (English)", "الاسم بالإنجليزية")} value={branch.name_en} onChange={(value) => setBranch({ ...branch, name_en: value })} />
+          <Field label={tx("Name (Arabic)", "الاسم بالعربية")} value={branch.name_ar} onChange={(value) => setBranch({ ...branch, name_ar: value })} />
+          <Field label="WhatsApp" value={branch.whatsapp_number} onChange={(value) => setBranch({ ...branch, whatsapp_number: value })} />
+          <Field label={tx("Address (English)", "العنوان بالإنجليزية")} value={branch.address_en} onChange={(value) => setBranch({ ...branch, address_en: value })} />
+          <Field label={tx("Address (Arabic)", "العنوان بالعربية")} value={branch.address_ar} onChange={(value) => setBranch({ ...branch, address_ar: value })} />
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">{tx("Sharjah delivery zones", "مناطق توصيل الشارقة")}</p>
+            {branch.delivery_zones.map((zone, index) => (
+              <div key={`${zone.id}-${index}`} className="grid gap-2 sm:grid-cols-[1fr_1fr_6rem_auto]">
+                <input className={fieldClass} value={zone.name_en} onChange={(event) => updateZone(index, { name_en: event.target.value })} placeholder="Al Majaz" />
+                <input className={fieldClass} value={zone.name_ar} onChange={(event) => updateZone(index, { name_ar: event.target.value })} placeholder="المجاز" />
+                <input className={fieldClass} inputMode="decimal" value={zone.fee_aed} onChange={(event) => updateZone(index, { fee_aed: Number(event.target.value) })} />
+                <button type="button" className="text-sm font-semibold text-[#e31c23]" onClick={() => setBranch({ ...branch, delivery_zones: branch.delivery_zones.filter((_, item) => item !== index) })}>
+                  {tx("Remove", "حذف")}
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className={btnGhost}
+              onClick={() => setBranch({ ...branch, delivery_zones: [...branch.delivery_zones, { id: `zone-${branch.delivery_zones.length + 1}`, name_en: "", name_ar: "", fee_aed: 0 }] })}
+            >
+              {tx("Add zone", "أضف منطقة")}
+            </button>
+          </div>
+          <button className={btnPrimary} type="submit">{tx("Save settings", "حفظ الإعدادات")}</button>
+        </form>
+      ) : null}
+
+      {editing ? (
+        <Modal title={editing.id ? tx("Edit dish", "تعديل الطبق") : tx("Add dish", "طبق جديد")} onClose={() => setEditing(null)}>
+          <form className="space-y-3" onSubmit={(event) => void submitDish(event)}>
+            <Field label={tx("English name", "الاسم بالإنجليزية")} value={editing.name_en} onChange={(value) => setEditing({ ...editing, name_en: value })} />
+            <Field label={tx("Arabic name", "الاسم بالعربية")} value={editing.name_ar} onChange={(value) => setEditing({ ...editing, name_ar: value })} />
+            <label className="block text-sm font-medium">{tx("English description", "الوصف بالإنجليزية")}<textarea className={`${fieldClass} mt-1 min-h-20`} value={editing.description_en} onChange={(event) => setEditing({ ...editing, description_en: event.target.value })} /></label>
+            <label className="block text-sm font-medium">{tx("Arabic description", "الوصف بالعربية")}<textarea className={`${fieldClass} mt-1 min-h-20`} value={editing.description_ar} onChange={(event) => setEditing({ ...editing, description_ar: event.target.value })} /></label>
+            <label className="block text-sm font-medium">
+              {tx("Category", "التصنيف")}
+              <select className={`${fieldClass} mt-1`} value={editing.category_id} onChange={(event) => setEditing({ ...editing, category_id: event.target.value })}>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>{ar ? category.name_ar : category.name_en}</option>
+                ))}
+              </select>
+            </label>
+            <Field label={tx("Price (AED)", "السعر بالدرهم")} value={String(editing.base_price_aed)} onChange={(value) => setEditing({ ...editing, base_price_aed: Number(value) })} />
+            <Field label={tx("Serves", "يكفي")} value={editing.serves_pax} onChange={(value) => setEditing({ ...editing, serves_pax: value })} />
+            <Field label={tx("Serves in Arabic", "يكفي بالعربية")} value={editing.serves_pax_ar} onChange={(value) => setEditing({ ...editing, serves_pax_ar: value })} />
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={editing.is_deg_or_catering} onChange={(event) => setEditing({ ...editing, is_deg_or_catering: event.target.checked })} />
+              {tx("Deg / catering inquiry", "قدر أو طلب مناسبات")}
+            </label>
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={editing.is_available} onChange={(event) => setEditing({ ...editing, is_available: event.target.checked })} />
+              {tx("In stock", "متوفر")}
+            </label>
+            <div className="flex flex-wrap gap-3 text-sm">
+              {tagOptions.map((tag) => (
+                <label key={tag} className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={editing.tags.includes(tag)}
+                    onChange={(event) =>
+                      setEditing({
+                        ...editing,
+                        tags: event.target.checked ? [...editing.tags, tag] : editing.tags.filter((entry) => entry !== tag),
+                      })
+                    }
+                  />
+                  {tag}
+                </label>
+              ))}
+            </div>
+            <label className="block text-sm font-medium">
+              {tx("Photo", "الصورة")}
+              <input className="mt-1 block w-full text-sm" type="file" accept="image/*" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            </label>
+            <button className={`${btnPrimary} w-full`} disabled={pending} type="submit">{pending ? tx("Saving", "جارٍ الحفظ") : tx("Save dish", "حفظ الطبق")}</button>
+          </form>
+        </Modal>
+      ) : null}
+
+      {offerEdit ? (
+        <Modal title={tx("Offer", "العرض")} onClose={() => setOfferEdit(null)}>
+          <form
+            className="space-y-3"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const next = offers.some((offer) => offer.id === offerEdit.id)
+                ? offers.map((offer) => (offer.id === offerEdit.id ? offerEdit : offer))
+                : [...offers, offerEdit];
+              await submitOffers(next);
+            }}
+          >
+            <Field label={tx("English title", "العنوان بالإنجليزية")} value={offerEdit.title_en} onChange={(value) => setOfferEdit({ ...offerEdit, title_en: value })} />
+            <Field label={tx("Arabic title", "العنوان بالعربية")} value={offerEdit.title_ar} onChange={(value) => setOfferEdit({ ...offerEdit, title_ar: value })} />
+            <Field label={tx("English subtitle", "العنوان الفرعي بالإنجليزية")} value={offerEdit.subtitle_en} onChange={(value) => setOfferEdit({ ...offerEdit, subtitle_en: value })} />
+            <Field label={tx("Arabic subtitle", "العنوان الفرعي بالعربية")} value={offerEdit.subtitle_ar} onChange={(value) => setOfferEdit({ ...offerEdit, subtitle_ar: value })} />
+            <Field label={tx("Badge", "الشارة")} value={offerEdit.badge_en} onChange={(value) => setOfferEdit({ ...offerEdit, badge_en: value })} />
+            <Field label={tx("Arabic badge", "الشارة بالعربية")} value={offerEdit.badge_ar} onChange={(value) => setOfferEdit({ ...offerEdit, badge_ar: value })} />
+            <Field label={tx("Original AED", "السعر الأصلي")} value={offerEdit.original_price_aed ?? ""} onChange={(value) => setOfferEdit({ ...offerEdit, original_price_aed: value === "" ? null : Number(value) })} />
+            <Field label={tx("Offer AED", "سعر العرض")} value={offerEdit.offer_price_aed ?? ""} onChange={(value) => setOfferEdit({ ...offerEdit, offer_price_aed: value === "" ? null : Number(value) })} />
+            <label className="block text-sm font-medium">
+              {tx("Button", "الزر")}
+              <select className={`${fieldClass} mt-1`} value={offerEdit.cta_type} onChange={(event) => setOfferEdit({ ...offerEdit, cta_type: event.target.value as Offer["cta_type"] })}>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="cart">{tx("Add to cart", "أضف إلى السلة")}</option>
+              </select>
+            </label>
+            {offerEdit.cta_type === "cart" ? (
+              <label className="block text-sm font-medium">
+                {tx("Dish", "الطبق")}
+                <select className={`${fieldClass} mt-1`} value={offerEdit.menu_item_id ?? ""} onChange={(event) => setOfferEdit({ ...offerEdit, menu_item_id: event.target.value || null })}>
+                  <option value="">{tx("Choose", "اختر")}</option>
+                  {items.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name_en}</option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <>
+                <Field label={tx("WhatsApp text", "نص واتساب")} value={offerEdit.whatsapp_text_en} onChange={(value) => setOfferEdit({ ...offerEdit, whatsapp_text_en: value })} />
+                <Field label={tx("Arabic WhatsApp text", "نص واتساب بالعربية")} value={offerEdit.whatsapp_text_ar} onChange={(value) => setOfferEdit({ ...offerEdit, whatsapp_text_ar: value })} />
+              </>
+            )}
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={offerEdit.is_active} onChange={(event) => setOfferEdit({ ...offerEdit, is_active: event.target.checked })} />
+              {tx("Active on the website", "ظاهر في الموقع")}
+            </label>
+            <label className="block text-sm font-medium">
+              {tx("Photo", "الصورة")}
+              <input
+                className="mt-1 block w-full text-sm"
+                type="file"
+                accept="image/*"
+                onChange={async (event) => {
+                  const picked = event.target.files?.[0];
+                  if (!picked || !offerEdit) return;
+                  const body = new FormData();
+                  body.set("file", picked);
+                  const uploaded = await uploadDishImage(body);
+                  if (uploaded.ok) setOfferEdit({ ...offerEdit, image_url: uploaded.url });
+                  else setNotice(uploaded.error);
+                }}
+              />
+            </label>
+            <button className={`${btnPrimary} w-full`} type="submit">{tx("Save offer", "حفظ العرض")}</button>
+          </form>
+        </Modal>
+      ) : null}
+    </div>
+  );
+
+  function updateZone(index: number, patch: Partial<BranchSettings["delivery_zones"][number]>) {
+    setBranch({
+      ...branch,
+      delivery_zones: branch.delivery_zones.map((zone, item) => (item === index ? { ...zone, ...patch } : zone)),
+    });
+  }
+}
+
+function Field({ label, value, onChange }: { label: string; value: string | number; onChange: (value: string) => void }) {
+  return (
+    <label className="block text-sm font-medium">
+      {label}
+      <input className={`${fieldClass} mt-1`} value={value} onChange={(event) => onChange(event.target.value)} />
+    </label>
+  );
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center">
+      <div className="max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-xl font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} className="text-sm font-semibold text-mute">✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <article className="rounded-2xl border border-line bg-white p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-mute">{label}</p>
+      <p className="mt-1 text-2xl font-semibold text-ink">{value}</p>
+    </article>
+  );
+}
+
+function label(tab: Tab, ar: boolean) {
+  const names = {
+    menu: ["Menu & stock", "القائمة والمخزون"],
+    offers: ["Offers", "العروض"],
+    orders: ["Orders", "الطلبات"],
+    settings: ["Kitchen & delivery", "المطبخ والتوصيل"],
+  } as const;
+  return ar ? names[tab][1] : names[tab][0];
+}
+
+function statusLabel(status: OrderStatus, ar: boolean) {
+  const names: Record<OrderStatus, [string, string]> = {
+    new: ["New", "جديد"],
+    preparing: ["Preparing", "قيد التحضير"],
+    out_for_delivery: ["Out for delivery", "في الطريق"],
+    delivered: ["Delivered", "تم التوصيل"],
+    cancelled: ["Cancelled", "ملغي"],
+  };
+  return ar ? names[status][1] : names[status][0];
+}

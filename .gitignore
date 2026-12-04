@@ -32,6 +32,15 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# local order desk before Supabase is connected
+/data/*.json
+
+# generated service worker
+/public/sw.js
+/public/sw.js.map
+/public/swe-worker-*.js
 
 # vercel
 .vercel

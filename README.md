@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Al Taj Al Ramady
 
-## Getting Started
+Bilingual storefront, kitchen display, and admin desk for a Sharjah biryani kitchen. English is LTR. Arabic is RTL. The menu renders from `lib/seed-data.ts` before any Supabase keys are added.
 
-First, run the development server:
+## Run
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000/en](http://localhost:3000/en) or [http://localhost:3000/ar](http://localhost:3000/ar).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+In development the staff desks accept:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Admin PIN `2468` → `/en/admin`
+- Kitchen PIN `1357` → `/en/kitchen`
 
-## Learn More
+Set `DEMO_ADMIN_PIN`, `DEMO_KITCHEN_PIN`, and `STAFF_AUTH_SECRET` before production. Copy `.env.example` to `.env.local`.
 
-To learn more about Next.js, take a look at the following resources:
+## Supabase
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Apply `supabase/migrations/001_init.sql`. Then set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Orders, stock, and prices move off the local `data/` files. Kitchen tablets also poll, and subscribe to Supabase Realtime when a staff user is signed in.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Add a row in `staff_roles` (`admin` or `kitchen`) for each Auth user.
 
-## Deploy on Vercel
+## Stripe
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Set the UAE Stripe keys. Checkout creates an AED Payment Intent with automatic payment methods, which covers cards, Apple Pay, and Google Pay when the domain is registered. Cash on delivery does not need Stripe. Point the webhook at `/api/stripe/webhook`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## PWA
+
+`app/manifest.ts` and `app/sw.ts` (Serwist) are active in production builds. The service worker is disabled during `next dev`.

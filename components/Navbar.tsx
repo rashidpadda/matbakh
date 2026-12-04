@@ -1,0 +1,120 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { BrandLogo } from "@/components/BrandArt";
+import { useShopSettings } from "@/components/CatalogProvider";
+import { useCartStore } from "@/lib/store";
+import { useCatalog } from "@/components/CatalogProvider";
+import { priceLines } from "@/lib/pricing";
+import { formatAed } from "@/lib/format";
+import { quickWhatsappLink } from "@/lib/whatsapp";
+import type { Locale } from "@/lib/types";
+
+const links = [
+  { href: "/#menu", key: "menu" },
+  { href: "/ramadan-offers", key: "iftar" },
+  { href: "/catering", key: "catering" },
+  { href: "/zones", key: "zones" },
+] as const;
+
+export function Navbar() {
+  const t = useTranslations("nav");
+  const locale = useLocale() as Locale;
+  const pathname = usePathname();
+  const router = useRouter();
+  const items = useCartStore((state) => state.items);
+  const hydrated = useCartStore((state) => state.hydrated);
+  const openCart = useCartStore((state) => state.openCart);
+  const catalog = useCatalog();
+  const shop = useShopSettings();
+  const priced = hydrated ? priceLines(catalog, items).filter((line) => line != null) : [];
+  const count = priced.reduce((sum, line) => sum + (line?.quantity ?? 0), 0);
+  const total = priced.reduce((sum, line) => sum + (line?.total ?? 0), 0);
+
+  function switchLocale(next: Locale) {
+    const search = window.location.search;
+    const hash = window.location.hash;
+    router.replace(`${pathname}${search}${hash}`, { locale: next });
+  }
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
+        <Link href="/" className="flex min-w-0 items-center gap-2">
+          <BrandLogo className="h-11 w-auto max-w-[9.5rem] object-contain" />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-sm font-bold text-ink">{shop.name_en}</span>
+            <span className="block truncate text-xs text-mute" lang="ar">
+              {shop.name_ar}
+            </span>
+          </span>
+        </Link>
+        <nav className="ms-auto hidden items-center gap-5 md:flex">
+          {links.map((link) => (
+            <Link key={link.key} href={link.href} className="nav-link text-sm font-medium text-mute transition-colors hover:text-ink">
+              {t(link.key)}
+            </Link>
+          ))}
+        </nav>
+        <div className="ms-auto flex items-center gap-2 md:ms-0">
+          <div className="flex rounded-full border border-line bg-white p-0.5 text-xs font-semibold">
+            {(["en", "ar"] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => switchLocale(code)}
+                className={`rounded-full px-2.5 py-1 transition duration-200 ${locale === code ? "bg-ink text-white" : "text-mute hover:text-ink"}`}
+                aria-pressed={locale === code}
+              >
+                {code === "en" ? "EN" : "العربية"}
+              </button>
+            ))}
+          </div>
+          <a
+            href={quickWhatsappLink(locale, shop.whatsapp_number)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t("whatsapp")}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-whatsapp text-white transition duration-200 hover:-translate-y-0.5 hover:bg-whatsapp-hover active:translate-y-0"
+          >
+            <WhatsAppIcon />
+          </a>
+          <button
+            type="button"
+            onClick={openCart}
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-saffron px-3 text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-saffron-hover active:translate-y-0"
+          >
+            <span>{t("cart")}</span>
+            <span key={count} className="cart-pop rounded-full bg-white/20 px-1.5 text-xs">
+              {count}
+            </span>
+            <span className="hidden sm:inline">{formatAed(total, locale)}</span>
+          </button>
+        </div>
+      </div>
+      <nav className="flex gap-2 overflow-x-auto px-4 pb-3 md:hidden">
+        {links.map((link) => (
+          <Link
+            key={link.key}
+            href={link.href}
+            className="shrink-0 rounded-full border border-line bg-mist px-3 py-1.5 text-xs font-semibold text-ink"
+          >
+            {t(link.key)}
+          </Link>
+        ))}
+        <Link href="/account" className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-mute">
+          {t("account")}
+        </Link>
+      </nav>
+    </header>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true" fill="currentColor">
+      <path d="M12.04 3C7.31 3 3.47 6.84 3.47 11.57c0 1.5.39 2.96 1.14 4.25L3 21l5.33-1.56a8.5 8.5 0 0 0 3.71.84h.01c4.73 0 8.57-3.84 8.57-8.57C20.62 6.84 16.77 3 12.04 3zm4.95 12.16c-.2.58-1.18 1.1-1.64 1.16-.42.06-.96.08-1.55-.1-.36-.1-.82-.26-1.41-.51-2.48-1.07-4.1-3.57-4.22-3.74-.12-.16-1-1.33-1-2.54s.63-1.8.86-2.05c.22-.24.49-.3.65-.3h.47c.15 0 .35-.06.55.42.2.5.7 1.73.76 1.86.06.12.1.27.02.43-.08.16-.12.27-.24.41-.12.14-.25.32-.36.43-.12.12-.24.24-.1.47.14.24.62 1.02 1.33 1.66.92.82 1.69 1.07 1.93 1.19.24.12.38.1.52-.06.14-.16.6-.7.76-.94.16-.24.32-.2.54-.12.22.08 1.4.66 1.64.78.24.12.4.18.46.28.06.1.06.58-.14 1.16z" />
+    </svg>
+  );
+}
