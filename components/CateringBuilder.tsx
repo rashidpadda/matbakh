@@ -59,7 +59,7 @@ export function CateringBuilder({
 
   return (
     <section id={anchor} className="bg-mist">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 lg:grid-cols-[1.2fr_0.8fr]">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 md:py-14 lg:grid-cols-[1.2fr_0.8fr]">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-saffron">{t("eyebrow")}</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">

@@ -12,7 +12,7 @@ export async function Footer() {
   const phone = shop.whatsapp_number;
   return (
     <footer className="mt-auto bg-ink text-white">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:grid-cols-3">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 md:grid-cols-3 md:py-12">
         <div>
           <div className="flex items-center gap-2">
             <BrandLogo className="h-12 w-auto rounded-md bg-white" />

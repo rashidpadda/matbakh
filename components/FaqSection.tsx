@@ -3,7 +3,7 @@ import { faqs } from "@/lib/site-config";
 export function FaqSection({ locale }: { locale: string }) {
   const ar = locale === "ar";
   return (
-    <section id="faq" className="mx-auto max-w-6xl px-4 py-14">
+    <section id="faq" className="mx-auto max-w-6xl px-4 py-8 md:py-14">
       <p className="text-sm font-semibold uppercase tracking-[0.16em] text-saffron">{ar ? "أسئلة الشارقة" : "Sharjah questions"}</p>
       <h2 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
         {ar ? "برياني وبلاو وإفطار رمضان في الشارقة." : "Biryani, pulao, and Ramadan iftar in Sharjah."}

@@ -39,11 +39,11 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
+    <header className="sticky top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 md:h-16 md:gap-3 md:px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2">
-          <BrandLogo className="h-11 w-auto max-w-[9.5rem] object-contain" />
-          <span className="min-w-0 leading-tight">
+          <BrandLogo className="h-9 w-auto max-w-[6.5rem] object-contain md:h-11 md:max-w-[9.5rem]" />
+          <span className="hidden min-w-0 leading-tight sm:block">
             <span className="block truncate text-sm font-bold text-ink">{shop.name_en}</span>
             <span className="block truncate text-xs text-mute" lang="ar">
               {shop.name_ar}
@@ -57,17 +57,18 @@ export function Navbar() {
             </Link>
           ))}
         </nav>
-        <div className="ms-auto flex items-center gap-2 md:ms-0">
+        <div className="ms-auto flex items-center gap-1.5 md:ms-0 md:gap-2">
           <div className="flex rounded-full border border-line bg-white p-0.5 text-xs font-semibold">
             {(["en", "ar"] as const).map((code) => (
               <button
                 key={code}
                 type="button"
                 onClick={() => switchLocale(code)}
-                className={`rounded-full px-2.5 py-1 transition duration-200 ${locale === code ? "bg-ink text-white" : "text-mute hover:text-ink"}`}
+                className={`min-h-9 rounded-full px-2.5 transition duration-200 ${locale === code ? "bg-ink text-white" : "text-mute hover:text-ink"}`}
                 aria-pressed={locale === code}
               >
-                {code === "en" ? "EN" : "العربية"}
+                <span className="sm:hidden">{code === "en" ? "EN" : "عربي"}</span>
+                <span className="hidden sm:inline">{code === "en" ? "EN" : "العربية"}</span>
               </button>
             ))}
           </div>
@@ -76,14 +77,15 @@ export function Navbar() {
             target="_blank"
             rel="noreferrer"
             aria-label={t("whatsapp")}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-whatsapp text-white transition duration-200 hover:-translate-y-0.5 hover:bg-whatsapp-hover active:translate-y-0"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-whatsapp text-white transition duration-200 active:scale-[0.98] md:hover:-translate-y-0.5 md:hover:bg-whatsapp-hover"
           >
             <WhatsAppIcon />
           </a>
           <button
             type="button"
             onClick={openCart}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-saffron px-3 text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-saffron-hover active:translate-y-0"
+            aria-label={`${t("cart")} ${count} ${formatAed(total, locale)}`}
+            className="inline-flex h-11 items-center gap-1.5 rounded-full bg-saffron px-3 text-sm font-semibold text-white transition duration-200 active:scale-[0.98] md:hover:-translate-y-0.5 md:hover:bg-saffron-hover"
           >
             <span>{t("cart")}</span>
             <span key={count} className="cart-pop rounded-full bg-white/20 px-1.5 text-xs">
@@ -93,17 +95,17 @@ export function Navbar() {
           </button>
         </div>
       </div>
-      <nav className="flex gap-2 overflow-x-auto px-4 pb-3 md:hidden">
+      <nav className="chip-row flex gap-2 overflow-x-auto px-3 pb-2.5 md:hidden">
         {links.map((link) => (
           <Link
             key={link.key}
             href={link.href}
-            className="shrink-0 rounded-full border border-line bg-mist px-3 py-1.5 text-xs font-semibold text-ink"
+            className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-line bg-mist px-3.5 text-sm font-semibold text-ink"
           >
             {t(link.key)}
           </Link>
         ))}
-        <Link href="/account" className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-mute">
+        <Link href="/account" className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-line px-3.5 text-sm font-semibold text-mute">
           {t("account")}
         </Link>
       </nav>

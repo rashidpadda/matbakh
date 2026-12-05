@@ -61,9 +61,12 @@ export function CartDrawer() {
       <div
         role="dialog"
         aria-modal="true"
-        className={`drawer-panel absolute inset-y-0 end-0 flex w-full max-w-md flex-col bg-white shadow-card ${present ? "is-open" : ""}`}
+        className={`drawer-panel absolute inset-x-0 bottom-0 flex h-[92dvh] w-full flex-col rounded-t-3xl bg-white shadow-card md:inset-y-0 md:end-0 md:start-auto md:h-full md:max-w-md md:rounded-none ${present ? "is-open" : ""}`}
       >
-        <CartPanel />
+        <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-line md:hidden" aria-hidden="true" />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <CartPanel />
+        </div>
       </div>
     </div>
   );
@@ -82,11 +85,14 @@ export function MobileCartBar() {
   const total = priced.reduce((sum, line) => sum + (line?.total ?? 0), 0);
   if (!hydrated || count === 0 || open) return null;
   return (
-    <div className="mobile-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 shadow-[0_-12px_40px_-24px_rgba(15,23,42,0.45)] backdrop-blur-md md:hidden">
-      <button type="button" onClick={openCart} className={`${btnPrimary} w-full`}>
-        {t("cart")} · {count} · {formatAed(total, locale)}
-      </button>
-    </div>
+    <>
+      <div className="h-[4.75rem] md:hidden" aria-hidden="true" />
+      <div className="mobile-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-3 pt-3 shadow-[0_-12px_40px_-24px_rgba(15,23,42,0.45)] backdrop-blur-md md:hidden">
+        <button type="button" onClick={openCart} className={`${btnPrimary} w-full`}>
+          {t("cart")} · {count} · {formatAed(total, locale)}
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -190,7 +196,7 @@ function CartPanel() {
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-line px-5 py-4">
         <h2 className="text-lg font-semibold">{t("title")}</h2>
-        <button type="button" onClick={closeCart} className="text-sm font-semibold text-mute">
+        <button type="button" onClick={closeCart} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-mute">
           {t("close")}
         </button>
       </div>
@@ -362,4 +368,4 @@ function PayChoice({ active, children, onClick, disabled }: { active: boolean; c
   );
 }
 
-const qty = "inline-flex h-8 w-8 items-center justify-center rounded-full border border-line text-lg";
+const qty = "inline-flex h-11 w-11 items-center justify-center rounded-full border border-line text-lg";

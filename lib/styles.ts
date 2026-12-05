@@ -10,6 +10,6 @@ export const btnDark = `${btn} bg-ink text-white hover:bg-ink-card`;
 export const btnGhost = `${btn} border border-line bg-white text-ink hover:bg-mist`;
 
 export const fieldClass =
-  "w-full rounded-xl border border-line bg-white px-3 py-3 text-sm text-ink outline-none ring-saffron/30 placeholder:text-mute/70 focus:border-saffron focus:ring-2";
+  "w-full rounded-xl border border-line bg-white px-3 py-3 text-base text-ink outline-none ring-saffron/30 placeholder:text-mute/70 focus:border-saffron focus:ring-2";
 
 export const cardClass = "rounded-2xl border border-line bg-white";

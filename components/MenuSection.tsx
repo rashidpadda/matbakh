@@ -24,7 +24,7 @@ export function MenuSection() {
   const visible = items.filter((item) => matches(item, filter));
 
   return (
-    <section id="menu" className="mx-auto max-w-6xl px-4 py-14">
+    <section id="menu" className="mx-auto max-w-6xl scroll-mt-28 px-4 py-8 md:py-14">
       <p className="rise text-sm font-semibold uppercase tracking-[0.16em] text-saffron">{t("eyebrow")}</p>
       <div className="mt-2 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
@@ -32,13 +32,13 @@ export function MenuSection() {
           <p className="rise mt-3 max-w-2xl text-mute [animation-delay:100ms]">{t("subtitle")}</p>
         </div>
       </div>
-      <div className="mt-6 flex gap-2 overflow-x-auto pb-1">
+      <div className="chip-row mt-6 flex gap-2 overflow-x-auto pb-1">
         {filters.map((key) => (
           <button
             key={key}
             type="button"
             onClick={() => setFilter(key)}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition duration-200 ${
+            className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition duration-200 ${
               filter === key ? "bg-saffron text-white shadow-sm" : "border border-line bg-white text-ink hover:border-saffron/40 hover:bg-saffron-tint"
             }`}
             aria-pressed={filter === key}
@@ -147,7 +147,7 @@ function DishCard({
                   key={portion.id}
                   type="button"
                   onClick={() => setPortionId(portion.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition duration-200 ${
+                  className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-semibold transition duration-200 ${
                     portionId === portion.id ? "bg-ink text-white" : "border border-line text-ink hover:border-ink/30"
                   }`}
                   aria-pressed={portionId === portion.id}
@@ -167,7 +167,7 @@ function DishCard({
                   key={level}
                   type="button"
                   onClick={() => setSpice(level)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition duration-200 ${
+                  className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-semibold transition duration-200 ${
                     spice === level ? "bg-saffron text-white" : "border border-saffron-line bg-saffron-tint text-ink hover:border-saffron"
                   }`}
                   aria-pressed={spice === level}
@@ -189,7 +189,7 @@ function DishCard({
                     key={addon.id}
                     type="button"
                     onClick={() => toggleAddon(addon.id)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold ${on ? "bg-ink text-white" : "border border-line text-ink"}`}
+                    className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-semibold ${on ? "bg-ink text-white" : "border border-line text-ink"}`}
                     aria-pressed={on}
                   >
                     {locale === "ar" ? addon.name_ar : addon.name_en} · {formatAed(addon.price_aed, locale)}

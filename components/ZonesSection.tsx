@@ -8,7 +8,7 @@ export async function ZonesSection({ compact = false }: { compact?: boolean }) {
   const settings = await getBranchSettings();
   const zones = compact ? settings.delivery_zones.slice(0, 6) : settings.delivery_zones;
   return (
-    <section className="mx-auto max-w-6xl px-4 py-14">
+    <section className="mx-auto max-w-6xl px-4 py-8 md:py-14">
       <p className="text-sm font-semibold uppercase tracking-[0.16em] text-saffron">{t("eyebrow")}</p>
       <h2 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{t("title")}</h2>
       <p className="mt-3 max-w-2xl text-mute">{t("subtitle")}</p>

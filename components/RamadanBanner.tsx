@@ -11,7 +11,7 @@ export async function RamadanBanner({ locale }: { locale: string }) {
   if (offers.length === 0) return null;
   const ar = locale === "ar";
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10">
+    <section className="mx-auto max-w-6xl px-4 py-6 md:py-10">
       <div className="overflow-hidden rounded-[28px] border border-[#146b28] bg-[#1c8c38] p-5 text-white shadow-card sm:p-8">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#ffe14a]">{ar ? "عروض رمضان" : "Ramadan offers"}</p>
         <h2 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">

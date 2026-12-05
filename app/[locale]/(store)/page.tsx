@@ -28,9 +28,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     <>
       <StructuredData data={faqJsonLd(locale)} />
       <Hero locale={locale} />
-      <TrustStrip />
-      <RamadanBanner locale={locale} />
       <MenuSection />
+      <RamadanBanner locale={locale} />
+      <TrustStrip />
       <CateringBuilder />
       <ZonesSection compact />
       <FaqSection locale={locale} />
