@@ -223,7 +223,7 @@ export function AdminDesk({
       setNotice(message);
       return;
     }
-    if ("item" in result && result.item) {
+    if (result.ok && "item" in result) {
       const saved = result.item;
       keptDishes.current = [saved, ...keptDishes.current.filter((entry) => entry.id !== saved.id)];
       setItems((current) => [saved, ...current.filter((entry) => entry.id !== saved.id)]);

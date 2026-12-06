@@ -17,7 +17,12 @@ import type { BranchSettings, DeliveryZone, MenuItem, Offer, OfferCta, OrderStat
 
 const statuses: OrderStatus[] = ["new", "preparing", "out_for_delivery", "delivered", "cancelled"];
 
-export async function saveDish(input: DishForm) {
+type DishSaveResult =
+  | { ok: true; item: MenuItem }
+  | { ok: true }
+  | { ok: false; error: string };
+
+export async function saveDish(input: DishForm): Promise<DishSaveResult> {
   if (!(await requireAdmin())) return { ok: false as const, error: "auth" as const };
   const parsed = parseDish(input);
   if (!parsed.ok) return parsed;
