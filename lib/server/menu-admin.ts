@@ -103,7 +103,10 @@ export async function persistNewDish(input: DishInput) {
       refreshStorefront();
       return { ok: true as const, item };
     }
+    const denied = /row-level security|permission denied|42501/i.test(result.error.message);
+    return { ok: false as const, error: denied ? ("permission" as const) : ("save" as const) };
   }
+  if (await ourBranchIsInSupabase()) return { ok: false as const, error: "permission" as const };
   const store = await readStoreFile();
   store.custom.push(item);
   await writeStoreFile(store);

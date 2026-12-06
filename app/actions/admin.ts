@@ -101,15 +101,15 @@ type DishForm = {
 
 function parsePrice(value: number) {
   const price = Number(value);
-  if (!Number.isFinite(price) || price < 0.5 || price > 2000) return null;
+  if (!Number.isFinite(price) || price < 0.5 || price > 99999) return null;
   return Math.round(price * 100) / 100;
 }
 
 function parseDish(input: DishForm) {
   const name_en = input.name_en.trim();
-  const name_ar = input.name_ar.trim();
+  const name_ar = input.name_ar.trim() || name_en;
   const description_en = input.description_en.trim();
-  const description_ar = input.description_ar.trim();
+  const description_ar = input.description_ar.trim() || description_en;
   const serves_pax = input.serves_pax.trim();
   const serves_pax_ar = input.serves_pax_ar.trim() || serves_pax;
   const price = parsePrice(input.base_price_aed);

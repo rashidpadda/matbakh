@@ -145,5 +145,5 @@ function kindFromTags(tags: string[], deg: boolean): DishKind {
 
 function sortMenu(items: MenuItem[]) {
   const order = new Map(seedMenu.map((item, index) => [item.id, index]));
-  return [...items].sort((a, b) => (order.get(a.id) ?? 999) - (order.get(b.id) ?? 999));
+  return [...items].sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1));
 }

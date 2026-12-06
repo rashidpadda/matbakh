@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { deleteDish, saveBranchSettings, saveDish, saveOfferList, setAdminOrderStatus, setDishAvailability, setDishPrice, uploadDishImage } from "@/app/actions/admin";
 import { createBrowserSupabase } from "@/lib/supabase-browser";
 import { categories } from "@/lib/seed-data";
 import { formatAed, formatWhen, isTodayInDubai } from "@/lib/format";
+import { scalePortions } from "@/lib/pricing";
 import { whatsappLink } from "@/lib/whatsapp";
 import { btnGhost, btnPrimary, fieldClass } from "@/lib/styles";
 import type { BranchSettings, Locale, MenuItem, Offer, OrderRecord, OrderStatus } from "@/lib/types";
@@ -57,15 +58,39 @@ export function AdminDesk({
   const [branch, setBranch] = useState(initialBranch);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<typeof blankDish | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const keptDishes = useRef<MenuItem[]>([]);
+  const stockEdits = useRef<Map<string, boolean>>(new Map());
+  const priceEdits = useRef<Map<string, number>>(new Map());
   const [offerEdit, setOfferEdit] = useState<Offer | null>(null);
   const [query, setQuery] = useState("");
   const [dishQuery, setDishQuery] = useState("");
   const [stockFilter, setStockFilter] = useState<"all" | "in" | "out">("all");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [pending, setPending] = useState(false);
+  const [confirming, setConfirming] = useState<{ kind: "dish" | "offer"; id: string; name: string; altName: string } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
-  useEffect(() => setItems(initialItems), [initialItems]);
+  useEffect(() => {
+    const incoming = new Set(initialItems.map((item) => item.id));
+    const extra = keptDishes.current.filter((item) => !incoming.has(item.id));
+    const merged = initialItems.map((item) => {
+      let next = item;
+      if (priceEdits.current.has(item.id)) {
+        const price = priceEdits.current.get(item.id)!;
+        if (item.base_price_aed === price) priceEdits.current.delete(item.id);
+        else next = scalePortions(item, price);
+      }
+      if (stockEdits.current.has(item.id)) {
+        const available = stockEdits.current.get(item.id)!;
+        if (next.is_available === available) stockEdits.current.delete(item.id);
+        else next = { ...next, is_available: available };
+      }
+      return next;
+    });
+    setItems(extra.length ? [...extra, ...merged] : merged);
+  }, [initialItems]);
   useEffect(() => setOrders(initialOrders), [initialOrders]);
   useEffect(() => setOffers(initialOffers), [initialOffers]);
   useEffect(() => setBranch(initialBranch), [initialBranch]);
@@ -115,32 +140,57 @@ export function AdminDesk({
 
   async function toggle(item: MenuItem) {
     const next = !item.is_available;
+    const name = ar ? item.name_ar : item.name_en;
+    stockEdits.current.set(item.id, next);
     setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, is_available: next } : entry)));
     const result = await setDishAvailability(item.id, next);
     if (!result.ok) {
+      stockEdits.current.delete(item.id);
       setItems((current) => current.map((entry) => (entry.id === item.id ? item : entry)));
-      setNotice(result.error);
+      setNotice(tx("Stock could not be updated. Try again.", "تعذر تحديث المخزون. حاول مرة أخرى."));
+      return;
     }
+    setNotice(next ? tx(`${name} is back in stock.`, `${name} متوفر الآن.`) : tx(`${name} is sold out.`, `${name} نفد.`));
+    router.refresh();
   }
 
   async function savePrice(item: MenuItem, value: string) {
-    const result = await setDishPrice(item.id, Number(value));
-    setNotice(result.ok ? tx("Saved", "تم الحفظ") : result.error);
-    if (result.ok) {
-      setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, base_price_aed: Number(value) } : entry)));
-      router.refresh();
+    const price = Number(value);
+    const result = await setDishPrice(item.id, price);
+    if (!result.ok) {
+      setNotice(dishError(result.error, tx));
+      return;
     }
+    priceEdits.current.set(item.id, price);
+    setItems((current) => current.map((entry) => (entry.id === item.id ? scalePortions(entry, price) : entry)));
+    setNotice(tx("Price updated.", "تم تحديث السعر."));
+    router.refresh();
   }
 
-  async function remove(item: MenuItem) {
-    const confirmed = window.confirm(tx(`Delete ${item.name_en}?`, `حذف ${item.name_ar}؟`));
-    if (!confirmed) return;
-    const result = await deleteDish(item.id);
-    setNotice(result.ok ? tx("Deleted", "تم الحذف") : result.error);
-    if (result.ok) {
-      setItems((current) => current.filter((entry) => entry.id !== item.id));
+  async function runConfirm() {
+    if (!confirming || confirmBusy) return;
+    setConfirmBusy(true);
+    if (confirming.kind === "dish") {
+      const result = await deleteDish(confirming.id);
+      if (!result.ok) {
+        setConfirmBusy(false);
+        setNotice(tx("This dish could not be removed. Try again.", "تعذر حذف هذا الطبق. حاول مرة أخرى."));
+        return;
+      }
+      keptDishes.current = keptDishes.current.filter((entry) => entry.id !== confirming.id);
+      setItems((current) => current.filter((entry) => entry.id !== confirming.id));
+      setNotice(tx(`${confirming.name} was removed from the menu.`, `تم حذف ${confirming.name} من القائمة.`));
       router.refresh();
+    } else {
+      const result = await submitOffers(offers.filter((entry) => entry.id !== confirming.id));
+      if (!result.ok) {
+        setConfirmBusy(false);
+        return;
+      }
+      setNotice(tx(`${confirming.name} was removed.`, `تم حذف ${confirming.name}.`));
     }
+    setConfirmBusy(false);
+    setConfirming(null);
   }
 
   async function submitDish(event: React.FormEvent) {
@@ -166,12 +216,24 @@ export function AdminDesk({
       takenSlugs: items.map((item) => item.slug),
     });
     setPending(false);
-    setNotice(result.ok ? tx("Saved", "تم الحفظ") : result.error);
-    if (result.ok) {
-      setEditing(null);
-      setFile(null);
-      router.refresh();
+    if (!result.ok) {
+      const message = dishError(result.error, tx);
+      setFormError(message);
+      setNotice(message);
+      return;
     }
+    if ("item" in result && result.item) {
+      const saved = result.item;
+      keptDishes.current = [saved, ...keptDishes.current.filter((entry) => entry.id !== saved.id)];
+      setItems((current) => [saved, ...current.filter((entry) => entry.id !== saved.id)]);
+      setDishQuery("");
+      setStockFilter("all");
+    }
+    setFormError(null);
+    setNotice(tx("Saved", "تم الحفظ"));
+    setEditing(null);
+    setFile(null);
+    router.refresh();
   }
 
   async function submitOffers(next: Offer[]) {
@@ -182,6 +244,7 @@ export function AdminDesk({
       setOfferEdit(null);
       router.refresh();
     }
+    return result;
   }
 
   return (
@@ -197,10 +260,20 @@ export function AdminDesk({
         </div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label={tx("Orders today", "طلبات اليوم")} value={String(today.length)} />
+        <Stat label={tx("Orders today", "طلبات اليوم")} value={String(today.length)} onClick={() => setTab("orders")} active={tab === "orders"} />
         <Stat label={tx("Revenue today", "إيراد اليوم")} value={formatAed(revenue, locale)} />
-        <Stat label={tx("In stock", "متوفر")} value={String(items.length - soldOut)} />
-        <Stat label={tx("Sold out", "نفد")} value={String(soldOut)} />
+        <Stat
+          label={tx("In stock", "متوفر")}
+          value={String(items.length - soldOut)}
+          onClick={() => { setTab("menu"); setStockFilter(stockFilter === "in" ? "all" : "in"); }}
+          active={tab === "menu" && stockFilter === "in"}
+        />
+        <Stat
+          label={tx("Sold out", "نفد")}
+          value={String(soldOut)}
+          onClick={() => { setTab("menu"); setStockFilter(stockFilter === "out" ? "all" : "out"); }}
+          active={tab === "menu" && stockFilter === "out"}
+        />
       </div>
       <div className="chip-row sticky top-14 z-20 -mx-3 mt-4 flex gap-2 overflow-x-auto border-b border-line bg-mist/95 px-3 py-2 backdrop-blur md:top-16 md:mx-0 md:rounded-2xl md:border md:px-2">
         {tabs.map((key) => (
@@ -236,10 +309,11 @@ export function AdminDesk({
                   className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold ${stockFilter === key ? "bg-saffron text-white" : "border border-line bg-white text-ink"}`}
                 >
                   {key === "all" ? tx("All", "الكل") : key === "in" ? tx("In stock", "متوفر") : tx("Sold out", "نفد")}
+                  <span className="ms-1.5 text-xs opacity-80">{key === "all" ? items.length : key === "in" ? items.length - soldOut : soldOut}</span>
                 </button>
               ))}
             </div>
-            <button type="button" className={`${btnPrimary} sm:ms-auto`} onClick={() => { setFile(null); setEditing({ ...blankDish }); }}>
+            <button type="button" className={`${btnPrimary} sm:ms-auto`} onClick={() => { setFile(null); setFormError(null); setEditing({ ...blankDish }); }}>
               {tx("Add dish", "أضف طبقاً")}
             </button>
           </div>
@@ -249,29 +323,36 @@ export function AdminDesk({
               const board = [...new Set(item.portions.map((portion) => portion.price_aed))];
               const category = categories.find((entry) => entry.id === item.category_id);
               return (
-                <article key={item.id} className={`overflow-hidden rounded-2xl border bg-white ${item.is_available ? "border-line" : "border-saffron-line"}`}>
+                <article key={item.id} className={`overflow-hidden rounded-2xl border bg-white ${item.is_available ? "border-line" : "border-[#f3c1c1]"}`}>
                   <div className="flex gap-3 p-3">
-                    <div className="h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-[#f4f1ec]">
+                    <div className={`h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-[#f4f1ec] ${item.is_available ? "" : "opacity-50 grayscale"}`}>
                       {item.image_url ? <img src={item.image_url} alt="" className="h-full w-full object-cover" /> : null}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-ink">{ar ? item.name_ar : item.name_en}</p>
+                          <p className={`truncate font-semibold ${item.is_available ? "text-ink" : "text-mute line-through"}`}>{ar ? item.name_ar : item.name_en}</p>
                           <p className="truncate text-xs text-mute" lang={ar ? "en" : "ar"}>{ar ? item.name_en : item.name_ar}</p>
                         </div>
                         <button
                           type="button"
+                          role="switch"
+                          aria-checked={item.is_available}
                           onClick={() => void toggle(item)}
-                          className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-3 text-xs font-semibold ${item.is_available ? "bg-emerald-50 text-emerald-800" : "bg-saffron-tint text-saffron-hover"}`}
+                          className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-2.5 text-xs font-semibold ${item.is_available ? "bg-emerald-50 text-emerald-800" : "bg-[#fff1f0] text-[#e31c23]"}`}
                         >
+                          <span className={`relative h-5 w-9 rounded-full ${item.is_available ? "bg-emerald-600" : "bg-[#e31c23]"}`} aria-hidden>
+                            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${item.is_available ? "start-4" : "start-0.5"}`} />
+                          </span>
                           {item.is_available ? tx("In stock", "متوفر") : tx("Sold out", "نفد")}
                         </button>
                       </div>
-                      <p className="mt-1 truncate text-xs text-mute">
-                        {category ? (ar ? category.name_ar : category.name_en) : item.serves_pax}
-                        {board.length > 1 ? ` · ${board.map((price) => formatAed(price, locale)).join(" · ")}` : ""}
-                      </p>
+                      <p className="mt-1 truncate text-xs text-mute">{category ? (ar ? category.name_ar : category.name_en) : item.serves_pax}</p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {(board.length ? board : [item.base_price_aed]).map((price) => (
+                          <span key={price} className="rounded-full bg-mist px-2 py-0.5 text-xs font-semibold text-ink">{formatAed(price, locale)}</span>
+                        ))}
+                      </div>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-end gap-2 border-t border-line px-3 py-3">
@@ -287,6 +368,7 @@ export function AdminDesk({
                       className={`${btnGhost} min-h-11 px-4`}
                       onClick={() => {
                         setFile(null);
+                        setFormError(null);
                         setEditing({
                           id: item.id,
                           name_en: item.name_en,
@@ -307,7 +389,11 @@ export function AdminDesk({
                     >
                       {tx("Edit", "تعديل")}
                     </button>
-                    <button type="button" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#e31c23]" onClick={() => void remove(item)}>
+                    <button
+                      type="button"
+                      className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#e31c23]"
+                      onClick={() => setConfirming({ kind: "dish", id: item.id, name: ar ? item.name_ar : item.name_en, altName: ar ? item.name_en : item.name_ar })}
+                    >
                       {tx("Delete", "حذف")}
                     </button>
                   </div>
@@ -358,7 +444,13 @@ export function AdminDesk({
               </div>
               <div className="flex gap-2">
                 <button type="button" className={`${btnGhost} min-h-11 px-4`} onClick={() => setOfferEdit(offer)}>{tx("Edit", "تعديل")}</button>
-                <button type="button" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#e31c23]" onClick={() => void submitOffers(offers.filter((entry) => entry.id !== offer.id))}>{tx("Delete", "حذف")}</button>
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#e31c23]"
+                  onClick={() => setConfirming({ kind: "offer", id: offer.id, name: ar ? offer.title_ar : offer.title_en, altName: ar ? offer.title_en : offer.title_ar })}
+                >
+                  {tx("Delete", "حذف")}
+                </button>
               </div>
             </article>
           ))}
@@ -468,7 +560,8 @@ export function AdminDesk({
         <Modal title={editing.id ? tx("Edit dish", "تعديل الطبق") : tx("Add dish", "طبق جديد")} closeLabel={tx("Close", "إغلاق")} onClose={() => setEditing(null)}>
           <form className="space-y-3" onSubmit={(event) => void submitDish(event)}>
             <Field label={tx("English name", "الاسم بالإنجليزية")} value={editing.name_en} onChange={(value) => setEditing({ ...editing, name_en: value })} />
-            <Field label={tx("Arabic name", "الاسم بالعربية")} value={editing.name_ar} onChange={(value) => setEditing({ ...editing, name_ar: value })} />
+            <Field label={tx("Arabic name (optional)", "الاسم بالعربية (اختياري)")} value={editing.name_ar} onChange={(value) => setEditing({ ...editing, name_ar: value })} />
+            <p className="-mt-2 text-xs text-mute">{tx("Leave Arabic blank and the English name is used.", "اترك العربية فارغة ليُستخدم الاسم الإنجليزي.")}</p>
             <label className="block text-sm font-medium">{tx("English description", "الوصف بالإنجليزية")}<textarea className={`${fieldClass} mt-1 min-h-20`} value={editing.description_en} onChange={(event) => setEditing({ ...editing, description_en: event.target.value })} /></label>
             <label className="block text-sm font-medium">{tx("Arabic description", "الوصف بالعربية")}<textarea className={`${fieldClass} mt-1 min-h-20`} value={editing.description_ar} onChange={(event) => setEditing({ ...editing, description_ar: event.target.value })} /></label>
             <label className="block text-sm font-medium">
@@ -511,7 +604,10 @@ export function AdminDesk({
               {tx("Photo", "الصورة")}
               <input className="mt-1 block w-full text-sm" type="file" accept="image/*" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
             </label>
-            <button className={`${btnPrimary} w-full`} disabled={pending} type="submit">{pending ? tx("Saving", "جارٍ الحفظ") : tx("Save dish", "حفظ الطبق")}</button>
+            {formError ? <p className="rounded-2xl bg-[#fff1f0] px-4 py-3 text-sm font-semibold text-[#e31c23]">{formError}</p> : null}
+            <div className="sticky bottom-0 -mx-5 border-t border-line bg-white px-5 py-3">
+              <button className={`${btnPrimary} w-full`} disabled={pending} type="submit">{pending ? tx("Saving", "جارٍ الحفظ") : tx("Save dish", "حفظ الطبق")}</button>
+            </div>
           </form>
         </Modal>
       ) : null}
@@ -584,6 +680,28 @@ export function AdminDesk({
           </form>
         </Modal>
       ) : null}
+
+      {confirming ? (
+        <ConfirmDialog
+          eyebrow={tx("Please confirm", "تأكيد")}
+          title={confirming.kind === "dish" ? tx("Remove this dish?", "حذف هذا الطبق؟") : tx("Remove this offer?", "حذف هذا العرض؟")}
+          name={confirming.name}
+          altName={confirming.altName}
+          body={
+            confirming.kind === "dish"
+              ? tx("It will leave the menu and the live website. You can add it again later.", "سيُحذف من القائمة والموقع. يمكنك إضافته لاحقاً.")
+              : tx("It will stop showing on the website. You can add it again later.", "سيتوقف عن الظهور في الموقع. يمكنك إضافته لاحقاً.")
+          }
+          cancelLabel={confirming.kind === "dish" ? tx("Keep dish", "إبقاء الطبق") : tx("Keep offer", "إبقاء العرض")}
+          confirmLabel={confirming.kind === "dish" ? tx("Remove dish", "حذف الطبق") : tx("Remove offer", "حذف العرض")}
+          busyLabel={tx("Removing", "جارٍ الحذف")}
+          busy={confirmBusy}
+          onCancel={() => {
+            if (!confirmBusy) setConfirming(null);
+          }}
+          onConfirm={() => void runConfirm()}
+        />
+      ) : null}
     </div>
   );
 
@@ -604,6 +722,82 @@ function Field({ label, value, onChange }: { label: string; value: string | numb
   );
 }
 
+function ConfirmDialog({
+  eyebrow,
+  title,
+  name,
+  altName,
+  body,
+  cancelLabel,
+  confirmLabel,
+  busyLabel,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  eyebrow: string;
+  title: string;
+  name: string;
+  altName: string;
+  body: string;
+  cancelLabel: string;
+  confirmLabel: string;
+  busyLabel: string;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+  useEffect(() => {
+    cancelRef.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onCancelRef.current();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/50 p-3 sm:items-center" onMouseDown={onCancel}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff1f0] text-lg font-semibold text-[#e31c23]" aria-hidden>
+            !
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#e31c23]">{eyebrow}</p>
+            <h2 id="confirm-title" className="mt-1 text-xl font-semibold text-ink">{title}</h2>
+          </div>
+        </div>
+        <p className="mt-4 text-lg font-semibold text-ink">{name}</p>
+        {altName && altName !== name ? <p className="text-sm text-mute">{altName}</p> : null}
+        <p className="mt-2 text-sm leading-6 text-mute">{body}</p>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button ref={cancelRef} type="button" className={`${btnGhost} min-h-11 px-5`} disabled={busy} onClick={onCancel}>
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#e31c23] px-5 text-sm font-semibold text-white hover:bg-[#c4161c] disabled:opacity-50"
+            disabled={busy}
+            onClick={onConfirm}
+          >
+            {busy ? busyLabel : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Modal({ title, closeLabel, onClose, children }: { title: string; closeLabel: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center">
@@ -618,13 +812,29 @@ function Modal({ title, closeLabel, onClose, children }: { title: string; closeL
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <article className="rounded-2xl border border-line bg-white p-4">
+function Stat({ label, value, onClick, active }: { label: string; value: string; onClick?: () => void; active?: boolean }) {
+  const className = `rounded-2xl border bg-white p-4 text-start ${active ? "border-ink ring-1 ring-ink" : "border-line"} ${onClick ? "transition hover:border-ink" : ""}`;
+  const inner = (
+    <>
       <p className="text-xs font-semibold uppercase tracking-wide text-mute">{label}</p>
       <p className="mt-1 text-2xl font-semibold text-ink">{value}</p>
-    </article>
+    </>
   );
+  if (!onClick) return <article className={className}>{inner}</article>;
+  return (
+    <button type="button" onClick={onClick} className={className} aria-pressed={active}>
+      {inner}
+    </button>
+  );
+}
+
+function dishError(code: string, tx: (en: string, ar: string) => string) {
+  if (code === "name") return tx("Enter an English name with at least 2 letters.", "اكتب اسماً إنجليزياً من حرفين على الأقل.");
+  if (code === "price") return tx("Enter a price from 0.50 to 99,999 AED.", "اكتب سعراً بين 0.50 و 99,999 درهماً.");
+  if (code === "category") return tx("Choose a category.", "اختر تصنيفاً.");
+  if (code === "auth" || code === "permission") return tx("This sign-in cannot add dishes yet. Sign in again as the restaurant admin.", "هذا الدخول لا يستطيع إضافة الأطباق. سجّل الدخول من جديد كمدير المطعم.");
+  if (code === "save") return tx("The dish was not saved. Try again.", "لم يُحفظ الطبق. حاول مرة أخرى.");
+  return tx("The dish was not saved. Try again.", "لم يُحفظ الطبق. حاول مرة أخرى.");
 }
 
 function label(tab: Tab, ar: boolean) {
