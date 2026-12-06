@@ -66,7 +66,9 @@ export async function Hero({ locale }: { locale: string }) {
                     <p className="text-lg font-bold leading-tight sm:text-xl" dir="rtl" style={{ fontFamily: "var(--font-arabic)" }}>
                       {dish.name_ar}
                     </p>
-                    <p className="mt-0.5 text-xs font-extrabold uppercase tracking-wide">{dish.name_en}</p>
+                    {locale === "ar" ? null : (
+                      <p className="mt-0.5 text-xs font-extrabold uppercase tracking-wide">{dish.name_en}</p>
+                    )}
                     <p className="mt-1 text-sm font-bold text-[#e31c23]" dir="ltr">
                       {formatAed(dish.portions[0]?.price_aed ?? dish.base_price_aed, locale)}
                       {dish.portions.length > 1

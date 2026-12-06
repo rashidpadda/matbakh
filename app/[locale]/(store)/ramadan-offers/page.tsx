@@ -68,7 +68,7 @@ export default async function RamadanOffersPage({ params }: { params: Promise<{ 
                   <p className="font-bold" dir="rtl" style={{ fontFamily: "var(--font-arabic)" }}>
                     {item.name_ar}
                   </p>
-                  <p className="text-xs font-extrabold uppercase">{item.name_en}</p>
+                  {ar ? null : <p className="text-xs font-extrabold uppercase">{item.name_en}</p>}
                 </div>
               </Link>
             ))}

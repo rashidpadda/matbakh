@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useShopSettings } from "@/components/CatalogProvider";
 import { branch } from "@/lib/seed-data";
 import { mapLinks } from "@/lib/maps";
 
 export function OpenInMaps() {
   const t = useTranslations("footer");
+  const locale = useLocale();
   const shop = useShopSettings();
   const [android, setAndroid] = useState(false);
 
@@ -19,10 +20,14 @@ export function OpenInMaps() {
 
   return (
     <div className="mt-3">
-      <p className="text-sm leading-6 text-white/70">{shop.address_en}</p>
-      <p className="text-sm leading-6 text-white/70" lang="ar">
-        {shop.address_ar}
-      </p>
+      {locale === "ar" ? (
+        <p className="text-sm leading-6 text-white/70" lang="ar">{shop.address_ar}</p>
+      ) : (
+        <>
+          <p className="text-sm leading-6 text-white/70">{shop.address_en}</p>
+          <p className="text-sm leading-6 text-white/70" lang="ar">{shop.address_ar}</p>
+        </>
+      )}
       <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/50">{t("openIn")}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {links.map((link) => (

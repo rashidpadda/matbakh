@@ -44,10 +44,18 @@ export function Navbar() {
         <Link href="/" className="flex min-w-0 items-center gap-2">
           <BrandLogo className="h-9 w-auto max-w-[6.5rem] object-contain md:h-11 md:max-w-[9.5rem]" />
           <span className="hidden min-w-0 leading-tight sm:block">
-            <span className="block truncate text-sm font-bold text-ink">{shop.name_en}</span>
-            <span className="block truncate text-xs text-mute" lang="ar">
-              {shop.name_ar}
-            </span>
+            {locale === "ar" ? (
+              <span className="block truncate text-sm font-bold text-ink" lang="ar">
+                {shop.name_ar}
+              </span>
+            ) : (
+              <>
+                <span className="block truncate text-sm font-bold text-ink">{shop.name_en}</span>
+                <span className="block truncate text-xs text-mute" lang="ar">
+                  {shop.name_ar}
+                </span>
+              </>
+            )}
           </span>
         </Link>
         <nav className="ms-auto hidden items-center gap-5 md:flex">

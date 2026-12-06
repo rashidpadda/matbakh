@@ -5,6 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useCartStore } from "@/lib/store";
 import { useCatalog } from "@/components/CatalogProvider";
 import { whatsappLink } from "@/lib/whatsapp";
+import { formatAed } from "@/lib/format";
 import { btnPrimary, btnWhatsapp } from "@/lib/styles";
 import type { Offer } from "@/lib/types";
 
@@ -53,8 +54,8 @@ function OfferCard({ offer, ar, phone }: { offer: Offer; ar: boolean; phone?: st
       <p className="mt-3 flex-1 text-sm leading-6 text-mute">{ar ? offer.subtitle_ar : offer.subtitle_en}</p>
       {offer.original_price_aed != null && offer.offer_price_aed != null ? (
         <p className="mt-3 text-sm">
-          <span className="text-mute line-through">{offer.original_price_aed} AED</span>{" "}
-          <span className="font-semibold">{offer.offer_price_aed} AED</span>
+          <span className="text-mute line-through">{formatAed(offer.original_price_aed, ar ? "ar" : "en")}</span>{" "}
+          <span className="font-semibold">{formatAed(offer.offer_price_aed, ar ? "ar" : "en")}</span>
         </p>
       ) : null}
       {offer.cta_type === "cart" ? (

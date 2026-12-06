@@ -133,7 +133,9 @@ function DishCard({
         <h3 className="text-2xl font-bold leading-tight text-ink" dir="rtl" style={{ fontFamily: "var(--font-arabic)" }}>
           {item.name_ar}
         </h3>
-        <p className="mt-0.5 text-sm font-extrabold uppercase tracking-wide text-ink">{item.name_en}</p>
+        {locale === "ar" ? null : (
+          <p className="mt-0.5 text-sm font-extrabold uppercase tracking-wide text-ink">{item.name_en}</p>
+        )}
         <p className="mt-1 text-xs font-semibold text-ink/70">{serves}</p>
       </Link>
       <div className="flex flex-1 flex-col gap-3 bg-white p-4">

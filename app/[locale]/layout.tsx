@@ -39,12 +39,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const copy = locale === "ar" ? seoCopy.ar : seoCopy.en;
   return {
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-    title: { default: copy.title, template: `%s · ${branch.name_en}` },
+    title: { default: copy.title, template: `%s · ${locale === "ar" ? branch.name_ar : branch.name_en}` },
     description: copy.description,
     applicationName: branch.legal_en,
     alternates: { languages: pageAlternates(locale)?.languages },
     ...socialMeta(locale, copy.title, copy.description),
-    appleWebApp: { capable: true, title: branch.legal_en, statusBarStyle: "default" },
+    appleWebApp: { capable: true, title: locale === "ar" ? branch.name_ar : branch.legal_en, statusBarStyle: "default" },
+    other: { google: "notranslate" },
   };
 }
 
@@ -55,7 +56,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const messages = await getMessages();
 
   return (
-    <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className={`${jakarta.variable} ${plexArabic.variable} h-full`} suppressHydrationWarning>
+    <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} translate="no" className={`${jakarta.variable} ${plexArabic.variable} h-full`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col bg-white text-ink antialiased">
         <NextIntlClientProvider messages={messages}>
           <Providers>{children}</Providers>

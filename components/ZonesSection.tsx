@@ -22,7 +22,7 @@ export async function ZonesSection({ compact = false }: { compact?: boolean }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-ink">{locale === "ar" ? zone.name_ar : zone.name_en}</h3>
-                <p className="text-sm text-mute">{locale === "ar" ? zone.name_en : zone.name_ar}</p>
+                {locale === "ar" ? null : <p className="text-sm text-mute" lang="ar">{zone.name_ar}</p>}
               </div>
               <p className="text-sm font-semibold text-saffron">{formatAed(zone.fee_aed, locale)}</p>
             </div>

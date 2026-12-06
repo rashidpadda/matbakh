@@ -151,7 +151,8 @@
     "mapsOther": "Other apps",
     "hours": "Daily 11:00–23:30",
     "explore": "Explore",
-    "order": "Order"
+    "order": "Order",
+    "zones": "{count} Sharjah zones"
   },
   "kitchen": {
     "title": "Kitchen board",
