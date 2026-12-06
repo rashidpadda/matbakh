@@ -60,6 +60,8 @@ export function AdminDesk({
   const [file, setFile] = useState<File | null>(null);
   const [offerEdit, setOfferEdit] = useState<Offer | null>(null);
   const [query, setQuery] = useState("");
+  const [dishQuery, setDishQuery] = useState("");
+  const [stockFilter, setStockFilter] = useState<"all" | "in" | "out">("all");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [pending, setPending] = useState(false);
 
@@ -67,6 +69,12 @@ export function AdminDesk({
   useEffect(() => setOrders(initialOrders), [initialOrders]);
   useEffect(() => setOffers(initialOffers), [initialOffers]);
   useEffect(() => setBranch(initialBranch), [initialBranch]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     const timer = window.setInterval(() => void refreshOrders(), 8000);
@@ -89,6 +97,14 @@ export function AdminDesk({
     setOrders(body.orders);
   }
 
+  const soldOut = items.filter((item) => !item.is_available).length;
+  const visibleItems = items.filter((item) => {
+    if (stockFilter === "in" && !item.is_available) return false;
+    if (stockFilter === "out" && item.is_available) return false;
+    const haystack = `${item.name_en} ${item.name_ar}`.toLowerCase();
+    return haystack.includes(dishQuery.trim().toLowerCase());
+  });
+  const newOrders = orders.filter((order) => order.order_status === "new").length;
   const today = orders.filter((order) => isTodayInDubai(order.created_at) && order.order_status !== "cancelled");
   const revenue = today.filter((order) => order.payment_method === "cod" || order.payment_status === "paid").reduce((sum, order) => sum + order.total_aed, 0);
   const visibleOrders = orders.filter((order) => {
@@ -169,86 +185,135 @@ export function AdminDesk({
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-ink">{tx("Restaurant desk", "مكتب المطعم")}</h1>
-      <p className="mt-2 max-w-2xl text-sm text-mute">
-        {mode === "file"
-          ? tx("Saving on this computer until this kitchen’s branch is in Supabase.", "الحفظ على هذا الجهاز إلى أن يُضاف فرع المطبخ في Supabase.")
-          : tx("Changes go to Supabase and refresh the live site.", "التعديلات تذهب إلى Supabase وتظهر في الموقع.")}
-      </p>
-      <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+    <div className="mx-auto max-w-6xl px-3 py-4 md:px-4 md:py-6">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink md:text-3xl">{tx("Restaurant desk", "مكتب المطعم")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-mute">
+            {mode === "file"
+              ? tx("Saving on this computer until this kitchen’s branch is in Supabase.", "الحفظ على هذا الجهاز إلى أن يُضاف فرع المطبخ في Supabase.")
+              : tx("Changes go to Supabase and refresh the live site.", "التعديلات تذهب إلى Supabase وتظهر في الموقع.")}
+          </p>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label={tx("Orders today", "طلبات اليوم")} value={String(today.length)} />
+        <Stat label={tx("Revenue today", "إيراد اليوم")} value={formatAed(revenue, locale)} />
+        <Stat label={tx("In stock", "متوفر")} value={String(items.length - soldOut)} />
+        <Stat label={tx("Sold out", "نفد")} value={String(soldOut)} />
+      </div>
+      <div className="chip-row sticky top-14 z-20 -mx-3 mt-4 flex gap-2 overflow-x-auto border-b border-line bg-mist/95 px-3 py-2 backdrop-blur md:top-16 md:mx-0 md:rounded-2xl md:border md:px-2">
         {tabs.map((key) => (
           <button
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${tab === key ? "bg-ink text-white" : "bg-white text-ink"}`}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${tab === key ? "bg-ink text-white" : "bg-white text-ink"}`}
           >
             {label(key, ar)}
+            {key === "orders" && newOrders > 0 ? <span className={`rounded-full px-1.5 text-xs ${tab === key ? "bg-white/20" : "bg-saffron text-white"}`}>{newOrders}</span> : null}
+            {key === "menu" && soldOut > 0 ? <span className={`rounded-full px-1.5 text-xs ${tab === key ? "bg-white/20" : "bg-saffron-tint text-saffron-hover"}`}>{soldOut}</span> : null}
           </button>
         ))}
       </div>
-      {notice ? <p className="mt-4 text-sm font-semibold text-ink">{notice}</p> : null}
+      {notice ? <p className="mt-4 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-white">{notice}</p> : null}
 
       {tab === "menu" ? (
-        <section className="mt-5">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="text-sm text-mute">{tx(`${items.filter((item) => !item.is_available).length} sold out`, `${items.filter((item) => !item.is_available).length} نفد`)}</p>
-            <button type="button" className={btnPrimary} onClick={() => { setFile(null); setEditing({ ...blankDish }); }}>
+        <section className="mt-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <input
+              className={`${fieldClass} sm:max-w-xs`}
+              value={dishQuery}
+              onChange={(event) => setDishQuery(event.target.value)}
+              placeholder={tx("Search a dish", "ابحث عن طبق")}
+            />
+            <div className="chip-row flex gap-2 overflow-x-auto">
+              {(["all", "in", "out"] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStockFilter(key)}
+                  className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold ${stockFilter === key ? "bg-saffron text-white" : "border border-line bg-white text-ink"}`}
+                >
+                  {key === "all" ? tx("All", "الكل") : key === "in" ? tx("In stock", "متوفر") : tx("Sold out", "نفد")}
+                </button>
+              ))}
+            </div>
+            <button type="button" className={`${btnPrimary} sm:ms-auto`} onClick={() => { setFile(null); setEditing({ ...blankDish }); }}>
               {tx("Add dish", "أضف طبقاً")}
             </button>
           </div>
-          <div className="space-y-3">
-            {items.map((item) => (
-              <article key={item.id} className="rounded-2xl border border-line bg-white p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-ink">{ar ? item.name_ar : item.name_en}</p>
-                    <p className="text-xs text-mute">{ar ? item.name_en : item.name_ar}</p>
+          {visibleItems.length === 0 ? <p className="mt-6 text-sm text-mute">{tx("No dishes match.", "لا توجد أطباق.")}</p> : null}
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {visibleItems.map((item) => {
+              const board = [...new Set(item.portions.map((portion) => portion.price_aed))];
+              const category = categories.find((entry) => entry.id === item.category_id);
+              return (
+                <article key={item.id} className={`overflow-hidden rounded-2xl border bg-white ${item.is_available ? "border-line" : "border-saffron-line"}`}>
+                  <div className="flex gap-3 p-3">
+                    <div className="h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-[#f4f1ec]">
+                      {item.image_url ? <img src={item.image_url} alt="" className="h-full w-full object-cover" /> : null}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-ink">{ar ? item.name_ar : item.name_en}</p>
+                          <p className="truncate text-xs text-mute" lang={ar ? "en" : "ar"}>{ar ? item.name_en : item.name_ar}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void toggle(item)}
+                          className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-3 text-xs font-semibold ${item.is_available ? "bg-emerald-50 text-emerald-800" : "bg-saffron-tint text-saffron-hover"}`}
+                        >
+                          {item.is_available ? tx("In stock", "متوفر") : tx("Sold out", "نفد")}
+                        </button>
+                      </div>
+                      <p className="mt-1 truncate text-xs text-mute">
+                        {category ? (ar ? category.name_ar : category.name_en) : item.serves_pax}
+                        {board.length > 1 ? ` · ${board.map((price) => formatAed(price, locale)).join(" · ")}` : ""}
+                      </p>
+                    </div>
                   </div>
-                  <button type="button" onClick={() => void toggle(item)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${item.is_available ? "bg-emerald-50 text-emerald-800" : "bg-saffron-tint text-saffron-hover"}`}>
-                    {item.is_available ? tx("In stock", "متوفر") : tx("Sold out", "نفد")}
-                  </button>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <label className="text-xs font-semibold text-mute">
-                    AED
-                    <input id={`price-${item.id}`} className={`${fieldClass} mt-1 w-28`} defaultValue={item.base_price_aed} inputMode="decimal" />
-                  </label>
-                  <button type="button" className="text-sm font-semibold text-saffron" onClick={() => void savePrice(item, (document.getElementById(`price-${item.id}`) as HTMLInputElement).value)}>
-                    {tx("Save", "حفظ")}
-                  </button>
-                  <button
-                    type="button"
-                    className="text-sm font-semibold text-ink"
-                    onClick={() => {
-                      setFile(null);
-                      setEditing({
-                        id: item.id,
-                        name_en: item.name_en,
-                        name_ar: item.name_ar,
-                        description_en: item.description_en,
-                        description_ar: item.description_ar,
-                        category_id: item.category_id,
-                        image_url: item.image_url,
-                        base_price_aed: item.base_price_aed,
-                        is_deg_or_catering: item.is_deg_or_catering,
-                        serves_pax: item.serves_pax,
-                        serves_pax_ar: item.serves_pax_ar,
-                        is_available: item.is_available,
-                        tags: item.tags.filter((tag) => tagOptions.includes(tag as (typeof tagOptions)[number])),
-                        previousTags: item.tags,
-                      });
-                    }}
-                  >
-                    {tx("Edit", "تعديل")}
-                  </button>
-                  <button type="button" className="text-sm font-semibold text-[#e31c23]" onClick={() => void remove(item)}>
-                    {tx("Delete", "حذف")}
-                  </button>
-                </div>
-              </article>
-            ))}
+                  <div className="flex flex-wrap items-end gap-2 border-t border-line px-3 py-3">
+                    <label className="text-xs font-semibold text-mute">
+                      AED
+                      <input key={`${item.id}-${item.base_price_aed}`} id={`price-${item.id}`} className={`${fieldClass} mt-1 w-24`} defaultValue={item.base_price_aed} inputMode="decimal" />
+                    </label>
+                    <button type="button" className={`${btnPrimary} min-h-11 px-4`} onClick={() => void savePrice(item, (document.getElementById(`price-${item.id}`) as HTMLInputElement).value)}>
+                      {tx("Save", "حفظ")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${btnGhost} min-h-11 px-4`}
+                      onClick={() => {
+                        setFile(null);
+                        setEditing({
+                          id: item.id,
+                          name_en: item.name_en,
+                          name_ar: item.name_ar,
+                          description_en: item.description_en,
+                          description_ar: item.description_ar,
+                          category_id: item.category_id,
+                          image_url: item.image_url,
+                          base_price_aed: item.base_price_aed,
+                          is_deg_or_catering: item.is_deg_or_catering,
+                          serves_pax: item.serves_pax,
+                          serves_pax_ar: item.serves_pax_ar,
+                          is_available: item.is_available,
+                          tags: item.tags.filter((tag) => tagOptions.includes(tag as (typeof tagOptions)[number])),
+                          previousTags: item.tags,
+                        });
+                      }}
+                    >
+                      {tx("Edit", "تعديل")}
+                    </button>
+                    <button type="button" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#e31c23]" onClick={() => void remove(item)}>
+                      {tx("Delete", "حذف")}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       ) : null}
@@ -281,15 +346,19 @@ export function AdminDesk({
           >
             {tx("Add offer", "أضف عرضاً")}
           </button>
+          {offers.length === 0 ? <p className="text-sm text-mute">{tx("No offers yet.", "لا توجد عروض.")}</p> : null}
           {offers.map((offer) => (
             <article key={offer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4">
-              <div>
+              <div className="min-w-0">
                 <p className="font-semibold">{ar ? offer.title_ar : offer.title_en}</p>
-                <p className="text-xs text-mute">{offer.is_active ? tx("Active", "ظاهر") : tx("Hidden", "مخفي")} · {offer.cta_type === "cart" ? tx("Cart", "السلة") : "WhatsApp"}</p>
+                <p className="mt-1 text-xs text-mute">
+                  {offer.is_active ? tx("Active", "ظاهر") : tx("Hidden", "مخفي")} · {offer.cta_type === "cart" ? tx("Cart", "السلة") : "WhatsApp"}
+                  {offer.offer_price_aed != null ? ` · ${formatAed(offer.offer_price_aed, locale)}` : ""}
+                </p>
               </div>
-              <div className="flex gap-3 text-sm font-semibold">
-                <button type="button" onClick={() => setOfferEdit(offer)}>{tx("Edit", "تعديل")}</button>
-                <button type="button" className="text-[#e31c23]" onClick={() => void submitOffers(offers.filter((entry) => entry.id !== offer.id))}>{tx("Delete", "حذف")}</button>
+              <div className="flex gap-2">
+                <button type="button" className={`${btnGhost} min-h-11 px-4`} onClick={() => setOfferEdit(offer)}>{tx("Edit", "تعديل")}</button>
+                <button type="button" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#e31c23]" onClick={() => void submitOffers(offers.filter((entry) => entry.id !== offer.id))}>{tx("Delete", "حذف")}</button>
               </div>
             </article>
           ))}
@@ -337,9 +406,9 @@ export function AdminDesk({
                   </select>
                 </div>
                 <p className="mt-2 text-sm text-mute">{order.delivery_area} · {order.delivery_address}</p>
-                <div className="mt-2 flex flex-wrap gap-3 text-sm font-semibold">
-                  <a href={`tel:+${order.customer_phone.replace(/\D/g, "")}`}>{tx("Call", "اتصال")}</a>
-                  <a href={whatsappLink(`${order.order_number}`, order.customer_phone)} target="_blank" rel="noreferrer">WhatsApp</a>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a className={`${btnGhost} min-h-11 px-4`} href={`tel:+${order.customer_phone.replace(/\D/g, "")}`}>{tx("Call", "اتصال")}</a>
+                  <a className={`${btnPrimary} min-h-11 px-4`} href={whatsappLink(`${order.order_number}`, order.customer_phone)} target="_blank" rel="noreferrer">WhatsApp</a>
                 </div>
                 <ul className="mt-3 space-y-1 text-sm">
                   {order.items.map((line, index) => (
@@ -396,7 +465,7 @@ export function AdminDesk({
       ) : null}
 
       {editing ? (
-        <Modal title={editing.id ? tx("Edit dish", "تعديل الطبق") : tx("Add dish", "طبق جديد")} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? tx("Edit dish", "تعديل الطبق") : tx("Add dish", "طبق جديد")} closeLabel={tx("Close", "إغلاق")} onClose={() => setEditing(null)}>
           <form className="space-y-3" onSubmit={(event) => void submitDish(event)}>
             <Field label={tx("English name", "الاسم بالإنجليزية")} value={editing.name_en} onChange={(value) => setEditing({ ...editing, name_en: value })} />
             <Field label={tx("Arabic name", "الاسم بالعربية")} value={editing.name_ar} onChange={(value) => setEditing({ ...editing, name_ar: value })} />
@@ -448,7 +517,7 @@ export function AdminDesk({
       ) : null}
 
       {offerEdit ? (
-        <Modal title={tx("Offer", "العرض")} onClose={() => setOfferEdit(null)}>
+        <Modal title={tx("Offer", "العرض")} closeLabel={tx("Close", "إغلاق")} onClose={() => setOfferEdit(null)}>
           <form
             className="space-y-3"
             onSubmit={async (event) => {
@@ -535,13 +604,13 @@ function Field({ label, value, onChange }: { label: string; value: string | numb
   );
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Modal({ title, closeLabel, onClose, children }: { title: string; closeLabel: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center">
-      <div className="max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5">
-        <div className="mb-3 flex items-center justify-between">
+      <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} className="text-sm font-semibold text-mute">✕</button>
+          <button type="button" onClick={onClose} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-mute">{closeLabel}</button>
         </div>
         {children}
       </div>
