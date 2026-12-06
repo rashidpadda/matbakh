@@ -2,13 +2,13 @@ import { promises as fs } from "fs";
 import path from "path";
 import { connection } from "next/server";
 import { isKitchenVisible } from "@/lib/pricing";
-import { createServiceClient, createStaffWriter, isSupabaseAdminConfigured } from "@/lib/supabase";
+import { createPublicClient, createServiceClient, createStaffWriter, isSupabaseAdminConfigured, isSupabaseConfigured } from "@/lib/supabase";
 import type { OrderRecord, OrderStatus, PaymentStatus } from "@/lib/types";
 
 const ordersPath = path.join(process.cwd(), "data", "orders.json");
 
 export function dataMode(): "supabase" | "file" {
-  return isSupabaseAdminConfigured() ? "supabase" : "file";
+  return isSupabaseAdminConfigured() || isSupabaseConfigured() ? "supabase" : "file";
 }
 
 export async function listOrders(): Promise<OrderRecord[]> {
@@ -23,17 +23,20 @@ export async function listOrders(): Promise<OrderRecord[]> {
     const { data, error } = await writer.from("orders").select("*").order("created_at", { ascending: false }).limit(200);
     if (!error && data && data.length > 0) return (data as OrderRecord[]).map(normalizeOrder);
   }
+  const pub = createPublicClient();
+  if (pub && pub !== service) {
+    const { data, error } = await pub.from("orders").select("*").order("created_at", { ascending: false }).limit(200);
+    if (!error && data) return (data as OrderRecord[]).map(normalizeOrder);
+  }
   return readFileOrders();
 }
 
 export async function createOrder(order: OrderRecord) {
-  if (isSupabaseAdminConfigured()) {
-    const supabase = createServiceClient();
-    if (supabase) {
-      const { error } = await supabase.from("orders").insert(order);
-      if (error) throw new Error(error.message);
-      return;
-    }
+  const supabase = createServiceClient() ?? createPublicClient();
+  if (supabase) {
+    const { error } = await supabase.from("orders").insert(order);
+    if (error) throw new Error(error.message);
+    return;
   }
   const orders = await readFileOrders();
   orders.unshift(order);
