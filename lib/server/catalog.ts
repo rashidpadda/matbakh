@@ -32,16 +32,20 @@ export async function getCatalog(): Promise<MenuItem[]> {
   cacheLife("minutes");
   cacheTag("menu");
 
+  const store = await readStoreFile();
+  const deleted = new Set(store.deletedIds);
   const remote = createServiceClient() ?? createPublicClient();
   if (remote) {
     const { data, error } = await remote.from("menu_items").select("*").eq("branch_id", BRANCH_ID);
     if (!error && data && data.length > 0) {
-      return sortMenu((data as MenuRow[]).map(hydrateRow));
+      const remoteItems = (data as MenuRow[]).map(hydrateRow).filter((item) => !deleted.has(item.id));
+      const remoteIds = new Set(remoteItems.map((item) => item.id));
+      const added = store.custom.filter((item) => !deleted.has(item.id) && !remoteIds.has(item.id)).map(ensurePortion);
+      return sortMenu([...remoteItems, ...added]);
     }
   }
 
-  const [overrides, store] = await Promise.all([readOverrides(), readStoreFile()]);
-  const deleted = new Set(store.deletedIds);
+  const overrides = await readOverrides();
   const seeded = seedMenu
     .filter((item) => !deleted.has(item.id))
     .map((item) => applyOverride(item, { ...overrides[item.id], ...store.patches[item.id] }));

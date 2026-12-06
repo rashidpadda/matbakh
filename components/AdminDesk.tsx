@@ -9,6 +9,7 @@ import { categories } from "@/lib/seed-data";
 import { formatAed, formatWhen, isTodayInDubai } from "@/lib/format";
 import { scalePortions } from "@/lib/pricing";
 import { whatsappLink } from "@/lib/whatsapp";
+import { Icon, type IconName } from "@/components/Icons";
 import { btnGhost, btnPrimary, fieldClass } from "@/lib/styles";
 import type { BranchSettings, Locale, MenuItem, Offer, OrderRecord, OrderStatus } from "@/lib/types";
 
@@ -283,6 +284,7 @@ export function AdminDesk({
             onClick={() => setTab(key)}
             className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${tab === key ? "bg-ink text-white" : "bg-white text-ink"}`}
           >
+            <Icon name={tabIcon(key)} className="h-4 w-4" />
             {label(key, ar)}
             {key === "orders" && newOrders > 0 ? <span className={`rounded-full px-1.5 text-xs ${tab === key ? "bg-white/20" : "bg-saffron text-white"}`}>{newOrders}</span> : null}
             {key === "menu" && soldOut > 0 ? <span className={`rounded-full px-1.5 text-xs ${tab === key ? "bg-white/20" : "bg-saffron-tint text-saffron-hover"}`}>{soldOut}</span> : null}
@@ -294,12 +296,15 @@ export function AdminDesk({
       {tab === "menu" ? (
         <section className="mt-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <input
-              className={`${fieldClass} sm:max-w-xs`}
-              value={dishQuery}
-              onChange={(event) => setDishQuery(event.target.value)}
-              placeholder={tx("Search a dish", "ابحث عن طبق")}
-            />
+            <span className="relative block sm:max-w-xs sm:flex-1">
+              <Icon name="search" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mute" />
+              <input
+                className={`${fieldClass} [padding-inline-start:2.75rem]`}
+                value={dishQuery}
+                onChange={(event) => setDishQuery(event.target.value)}
+                placeholder={tx("Search a dish", "ابحث عن طبق")}
+              />
+            </span>
             <div className="chip-row flex gap-2 overflow-x-auto">
               {(["all", "in", "out"] as const).map((key) => (
                 <button
@@ -314,6 +319,7 @@ export function AdminDesk({
               ))}
             </div>
             <button type="button" className={`${btnPrimary} sm:ms-auto`} onClick={() => { setFile(null); setFormError(null); setEditing({ ...blankDish }); }}>
+              <Icon name="plus" className="h-4 w-4" />
               {tx("Add dish", "أضف طبقاً")}
             </button>
           </div>
@@ -361,6 +367,7 @@ export function AdminDesk({
                       <input key={`${item.id}-${item.base_price_aed}`} id={`price-${item.id}`} className={`${fieldClass} mt-1 w-24`} defaultValue={item.base_price_aed} inputMode="decimal" />
                     </label>
                     <button type="button" className={`${btnPrimary} min-h-11 px-4`} onClick={() => void savePrice(item, (document.getElementById(`price-${item.id}`) as HTMLInputElement).value)}>
+                      <Icon name="check" className="h-4 w-4" />
                       {tx("Save", "حفظ")}
                     </button>
                     <button
@@ -387,13 +394,15 @@ export function AdminDesk({
                         });
                       }}
                     >
+                      <Icon name="pencil" className="h-4 w-4" />
                       {tx("Edit", "تعديل")}
                     </button>
                     <button
                       type="button"
-                      className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#e31c23]"
+                      className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-[#e31c23]"
                       onClick={() => setConfirming({ kind: "dish", id: item.id, name: ar ? item.name_ar : item.name_en, altName: ar ? item.name_en : item.name_ar })}
                     >
+                      <Icon name="trash" className="h-4 w-4" />
                       {tx("Delete", "حذف")}
                     </button>
                   </div>
@@ -430,6 +439,7 @@ export function AdminDesk({
               })
             }
           >
+            <Icon name="plus" className="h-4 w-4" />
             {tx("Add offer", "أضف عرضاً")}
           </button>
           {offers.length === 0 ? <p className="text-sm text-mute">{tx("No offers yet.", "لا توجد عروض.")}</p> : null}
@@ -443,12 +453,16 @@ export function AdminDesk({
                 </p>
               </div>
               <div className="flex gap-2">
-                <button type="button" className={`${btnGhost} min-h-11 px-4`} onClick={() => setOfferEdit(offer)}>{tx("Edit", "تعديل")}</button>
+                <button type="button" className={`${btnGhost} min-h-11 px-4`} onClick={() => setOfferEdit(offer)}>
+                  <Icon name="pencil" className="h-4 w-4" />
+                  {tx("Edit", "تعديل")}
+                </button>
                 <button
                   type="button"
-                  className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#e31c23]"
+                  className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-[#e31c23]"
                   onClick={() => setConfirming({ kind: "offer", id: offer.id, name: ar ? offer.title_ar : offer.title_en, altName: ar ? offer.title_en : offer.title_ar })}
                 >
+                  <Icon name="trash" className="h-4 w-4" />
                   {tx("Delete", "حذف")}
                 </button>
               </div>
@@ -769,8 +783,8 @@ function ConfirmDialog({
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff1f0] text-lg font-semibold text-[#e31c23]" aria-hidden>
-            !
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff1f0] text-[#e31c23]">
+            <Icon name="alert" className="h-5 w-5" />
           </span>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-[#e31c23]">{eyebrow}</p>
@@ -786,10 +800,11 @@ function ConfirmDialog({
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#e31c23] px-5 text-sm font-semibold text-white hover:bg-[#c4161c] disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#e31c23] px-5 text-sm font-semibold text-white hover:bg-[#c4161c] disabled:opacity-50"
             disabled={busy}
             onClick={onConfirm}
           >
+            <Icon name="trash" className="h-4 w-4" />
             {busy ? busyLabel : confirmLabel}
           </button>
         </div>
@@ -835,6 +850,13 @@ function dishError(code: string, tx: (en: string, ar: string) => string) {
   if (code === "auth" || code === "permission") return tx("This sign-in cannot add dishes yet. Sign in again as the restaurant admin.", "هذا الدخول لا يستطيع إضافة الأطباق. سجّل الدخول من جديد كمدير المطعم.");
   if (code === "save") return tx("The dish was not saved. Try again.", "لم يُحفظ الطبق. حاول مرة أخرى.");
   return tx("The dish was not saved. Try again.", "لم يُحفظ الطبق. حاول مرة أخرى.");
+}
+
+function tabIcon(tab: Tab): IconName {
+  if (tab === "offers") return "tag";
+  if (tab === "orders") return "receipt";
+  if (tab === "settings") return "truck";
+  return "utensils";
 }
 
 function label(tab: Tab, ar: boolean) {

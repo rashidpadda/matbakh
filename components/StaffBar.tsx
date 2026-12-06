@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { logout } from "@/app/actions/auth";
 import { BrandLogo } from "@/components/BrandArt";
+import { Icon } from "@/components/Icons";
 import type { Locale } from "@/lib/types";
 
 export function StaffBar({ area }: { area: "kitchen" | "admin" }) {
@@ -21,18 +22,21 @@ export function StaffBar({ area }: { area: "kitchen" | "admin" }) {
         </Link>
         <div className="ms-auto flex items-center gap-1.5">
           {area === "admin" ? (
-            <Link href="/kitchen" className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold text-white/80">
+            <Link href="/kitchen" className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold text-white/80">
+              <Icon name="utensils" className="h-4 w-4" />
               {locale === "ar" ? "المطبخ" : "Kitchen"}
             </Link>
           ) : null}
           <button
             type="button"
-            className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border border-white/20 px-3 text-xs font-semibold"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 px-3 text-xs font-semibold"
             onClick={() => router.replace(pathname, { locale: locale === "ar" ? "en" : "ar" })}
           >
+            <Icon name="globe" className="h-4 w-4" />
             {locale === "ar" ? "EN" : "عربي"}
           </button>
-          <button type="button" className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full bg-white px-3 text-xs font-semibold text-ink" onClick={() => void logout(locale, area === "admin" ? "admin" : "staff")}>
+          <button type="button" className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-xs font-semibold text-ink" onClick={() => void logout(locale, area === "admin" ? "admin" : "staff")}>
+            <Icon name="logout" className="h-4 w-4 rtl:-scale-x-100" />
             {locale === "ar" ? "خروج" : "Log out"}
           </button>
         </div>
