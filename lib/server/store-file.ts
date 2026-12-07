@@ -1,5 +1,7 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { promises as fs } from "fs";
 import path from "path";
+import { personDeals, type PersonDeal } from "@/lib/catering";
 import { branch, deliveryZones } from "@/lib/seed-data";
 import { ramadanOffers } from "@/lib/site-config";
 import type { BranchSettings, MenuItem, MenuOverride, Offer } from "@/lib/types";
@@ -12,9 +14,34 @@ export type StoreFile = {
   custom: MenuItem[];
   offers: Offer[] | null;
   branch: BranchSettings | null;
+  deals: PersonDeal[] | null;
 };
 
-const empty: StoreFile = { deletedIds: [], patches: {}, custom: [], offers: null, branch: null };
+const empty: StoreFile = { deletedIds: [], patches: {}, custom: [], offers: null, branch: null, deals: null };
+
+const dealIds = ["p2", "p4", "p6", "p10"] as const;
+
+export function resolveDeals(stored: PersonDeal[] | null | undefined): PersonDeal[] {
+  return personDeals.map((fallback) => {
+    const saved = stored?.find((deal) => deal.id === fallback.id);
+    if (!saved || !dealIds.includes(saved.id)) return { ...fallback };
+    const kg = Number(saved.kg);
+    const aed = Number(saved.aed);
+    return {
+      ...fallback,
+      kg: Number.isFinite(kg) ? Math.min(20, Math.max(0.1, Math.round(kg * 10) / 10)) : fallback.kg,
+      aed: Number.isFinite(aed) ? Math.min(99999, Math.max(1, Math.round(aed * 100) / 100)) : fallback.aed,
+    };
+  });
+}
+
+export async function getPeopleDeals() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("menu");
+  const store = await readStoreFile();
+  return resolveDeals(store.deals);
+}
 
 export function seedBranchSettings(): BranchSettings {
   return {
@@ -37,7 +64,7 @@ export function defaultOffers(): Offer[] {
     badge_en: offer.price_en,
     badge_ar: offer.price_ar,
     original_price_aed: null,
-    offer_price_aed: offer.id === "iftar-box" ? 5.5 : offer.id === "family-trays" ? 20 : 10,
+    offer_price_aed: offer.id === "iftar-box" ? 7 : offer.id === "family-trays" ? 20 : 10,
     image_url: null,
     cta_type: "whatsapp",
     menu_item_id: null,
@@ -58,6 +85,7 @@ export async function readStoreFile(): Promise<StoreFile> {
       custom: Array.isArray(parsed.custom) ? parsed.custom : [],
       offers: Array.isArray(parsed.offers) ? parsed.offers : null,
       branch: parsed.branch ?? null,
+      deals: Array.isArray(parsed.deals) ? parsed.deals : null,
     };
   } catch {
     return { ...empty, patches: {}, deletedIds: [], custom: [] };

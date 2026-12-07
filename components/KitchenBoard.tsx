@@ -148,7 +148,7 @@ function Ticket({
       </div>
       <p className="mt-2 text-sm text-mute">{formatWhen(order.created_at, locale)}</p>
       <p className="mt-3 font-semibold">{order.customer_name}</p>
-      <p className="text-sm text-mute">{area}</p>
+      {area ? <p className="text-sm text-mute">{area}</p> : null}
       <p className="text-sm text-mute">{order.delivery_address}</p>
       <ul className="mt-4 space-y-2 text-sm">
         {order.items.map((item, index) => (

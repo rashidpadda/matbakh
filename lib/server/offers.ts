@@ -11,6 +11,9 @@ export async function getOffers(activeOnly = false): Promise<Offer[]> {
   cacheLife("minutes");
   cacheTag("offers");
 
+  const store = await readStoreFile();
+  if (store.offers) return activeOnly ? store.offers.filter((offer) => offer.is_active) : store.offers;
+
   const client = createPublicClient();
   if (client && activeOnly) {
     const { data, error } = await client
@@ -20,32 +23,27 @@ export async function getOffers(activeOnly = false): Promise<Offer[]> {
       .eq("is_active", true)
       .order("sort_order", { ascending: true });
     if (!error && data && data.length > 0) {
-      const offers = (data as OfferRow[]).map(cleanOffer);
-      return offers.filter((offer) => offer.is_active);
+      return (data as OfferRow[]).map(cleanOffer).filter((offer) => offer.is_active);
     }
   }
 
-  const store = await readStoreFile();
-  const offers = store.offers ?? defaultOffers();
+  const offers = defaultOffers();
   return activeOnly ? offers.filter((offer) => offer.is_active) : offers;
 }
 
 export async function getManageableOffers(): Promise<Offer[]> {
-  const writer = await createStaffWriter();
-  if (writer) {
-    const { data, error } = await writer
+  const store = await readStoreFile();
+  if (store.offers) return store.offers;
+  const client = (await createStaffWriter()) ?? createPublicClient();
+  if (client) {
+    const { data, error } = await client
       .from("offers")
       .select("*")
       .eq("branch_id", BRANCH_ID)
       .order("sort_order", { ascending: true });
     if (!error && data && data.length > 0) return (data as OfferRow[]).map(cleanOffer);
-    if (!error && data && data.length === 0) {
-      const store = await readStoreFile();
-      if (store.offers) return store.offers;
-    }
   }
-  const store = await readStoreFile();
-  return store.offers ?? defaultOffers();
+  return defaultOffers();
 }
 
 function cleanOffer(row: OfferRow): Offer {

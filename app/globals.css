@@ -83,6 +83,8 @@ select,
 input[type="checkbox"],
 input[type="radio"],
 input[type="file"],
+input[type="date"],
+input[type="time"],
 input[type="submit"],
 input[type="button"],
 input[type="reset"] {

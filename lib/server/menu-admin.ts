@@ -4,7 +4,8 @@ import path from "path";
 import { revalidatePath, updateTag } from "next/cache";
 import { BRANCH_ID, categories } from "@/lib/seed-data";
 import { getStaffRole } from "@/lib/server/auth";
-import { defaultOffers, readStoreFile, seedBranchSettings, writeStoreFile } from "@/lib/server/store-file";
+import { personDeals, type PersonDeal } from "@/lib/catering";
+import { defaultOffers, readStoreFile, resolveDeals, seedBranchSettings, writeStoreFile } from "@/lib/server/store-file";
 import { createStaffWriter, ourBranchIsInSupabase } from "@/lib/supabase";
 import type { BranchSettings, MenuItem, MenuOverride, Offer } from "@/lib/types";
 
@@ -93,7 +94,7 @@ export async function persistNewDish(input: DishInput) {
       is_deg_or_catering: input.is_deg_or_catering,
       serves_pax: input.serves_pax,
       is_available: input.is_available,
-      tags: input.tags,
+      tags: dishTags(input.category_id, input.tags),
     };
     let result = await writer.from("menu_items").insert({ ...row, slug, serves_pax_ar: input.serves_pax_ar });
     if (result.error && /slug|serves_pax_ar/.test(result.error.message)) {
@@ -167,6 +168,14 @@ function mergeOffers(current: Offer[], incoming: Offer[]) {
     else next.push(offer);
   }
   return next;
+}
+
+export async function persistDeals(input: PersonDeal[]) {
+  const store = await readStoreFile();
+  store.deals = resolveDeals(input.length ? input : personDeals);
+  await writeStoreFile(store);
+  refreshStorefront();
+  return { ok: true as const };
 }
 
 export async function persistBranch(settings: BranchSettings) {
@@ -271,6 +280,19 @@ function withOptional(row: Record<string, unknown>, patch: MenuOverride) {
   };
 }
 
+function dishTags(categoryId: string, tags: string[]) {
+  const category = categoryId.endsWith("0001")
+    ? "iftar"
+    : categoryId.endsWith("0002")
+      ? "biryani"
+      : categoryId.endsWith("0003")
+        ? "pulao"
+        : categoryId.endsWith("0004")
+          ? "house"
+          : null;
+  return category ? [...new Set([...tags, category])] : tags;
+}
+
 function uniqueSlug(name: string, taken: string[]) {
   const base = slugify(name);
   if (!taken.includes(base)) return base;
@@ -294,7 +316,7 @@ function buildItem(id: string, slug: string, input: DishInput): MenuItem {
     serves_pax: input.serves_pax,
     serves_pax_ar: input.serves_pax_ar,
     is_available: input.is_available,
-    tags: input.tags,
+    tags: dishTags(input.category_id, input.tags),
     portions: [{ id: "each", label_en: input.serves_pax || "Each", label_ar: input.serves_pax_ar || "الحبة", price_aed: input.base_price_aed }],
     kind: input.is_deg_or_catering ? "deg" : rice ? "chicken" : "side",
     allows_spice: rice,

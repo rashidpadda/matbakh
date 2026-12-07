@@ -16,8 +16,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const ar = locale === "ar";
   const title = ar ? "عروض إفطار رمضان في الشارقة | التاج الرمادي" : "Ramadan Iftar Offers in Sharjah | Al Taj Al Ramady";
   const description = ar
-    ? "صناديق إفطار رمضان بـ ٥٫٥ درهم مع لبن وتمرين، وصواني برياني وبلاو للعائلة في الشارقة. توصيل إلى المجاز والنهضة والمويلح والخان."
-    : "Ramadan iftar boxes at AED 5.5 with laban and dates, plus family biryani and pulao trays in Sharjah. Delivery in Al Majaz, Al Nahda, Muwaileh, and Al Khan.";
+    ? "صناديق إفطار رمضان بـ ٧ دراهم مع لبن وتمرين وماء، وصواني برياني وبلاو للعائلة في الشارقة. توصيل إلى المجاز والنهضة والمويلح والخان."
+    : "Ramadan iftar boxes at AED 7 with laban, dates, and water, plus family biryani and pulao trays in Sharjah. Delivery in Al Majaz, Al Nahda, Muwaileh, and Al Khan.";
   return {
     title: { absolute: title },
     description,
@@ -43,8 +43,8 @@ export default async function RamadanOffersPage({ params }: { params: Promise<{ 
         </h1>
         <p className="mt-4 max-w-2xl text-lg leading-8 text-mute">
           {ar
-            ? "الأسعار هي أسعار اللوحة: صندوق الإفطار ٥٫٥ درهم، وصواني البرياني والبلاو ١٠ و١٥ و٢٠ درهماً. اطلب من السلة أو أكّد الكمية على واتساب."
-            : "Prices are the board prices: an iftar box is AED 5.5, and biryani or pulao trays are AED 10, 15, and 20. Order in the cart, or confirm a larger count on WhatsApp."}
+            ? "الأسعار هي أسعار اللوحة: صندوق الإفطار ٧ دراهم، وصواني البرياني والبلاو ١٠ و١٥ و٢٠ درهماً. اطلب من السلة أو أكّد الكمية على واتساب."
+            : "Prices are the board prices: an iftar box is AED 7, and biryani or pulao trays are AED 10, 15, and 20. Order in the cart, or confirm a larger count on WhatsApp."}
         </p>
         <div className="mt-8">
           <OfferCards offers={offers} locale={locale} phone={shop.whatsapp_number} />

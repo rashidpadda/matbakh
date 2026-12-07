@@ -2,7 +2,6 @@
 
 import { randomUUID } from "crypto";
 import { clampQuantity, priceLines, spiceOrNull, toSnapshot } from "@/lib/pricing";
-import { getBranchSettings } from "@/lib/server/branch-settings";
 import { getCatalog } from "@/lib/server/catalog";
 import { getStaffRole } from "@/lib/server/auth";
 import { createOrder, findOrder, listOrders, nextOrderNumber, setPaymentStatus, updateOrderStatus } from "@/lib/server/orders";
@@ -16,13 +15,10 @@ export async function placeOrder(input: CheckoutInput) {
   const phone = normalizePhone(input.customerPhone);
   const address = input.address.trim();
   const notes = input.notes.trim();
-  const settings = await getBranchSettings();
-  const zone = settings.delivery_zones.find((entry) => entry.id === input.zoneId) ?? null;
 
   if (name.length < 2 || name.length > 80) return fail("name");
   if (!isUaeMobile(phone)) return fail("phone");
   if (address.length < 8 || address.length > 240) return fail("address");
-  if (!zone) return fail("zone");
   if (input.paymentMethod !== "cod" && input.paymentMethod !== "stripe") return fail("payment");
   if (notes.length > 400) return fail("notes");
   if (!input.lines.length || input.lines.length > 30) return fail("empty");
@@ -52,7 +48,7 @@ export async function placeOrder(input: CheckoutInput) {
     ),
   );
   const subtotal = snapshots.reduce((sum, line) => sum + line.line_total_aed, 0);
-  const total = subtotal + zone.fee_aed;
+  const total = subtotal;
   if (input.paymentMethod === "stripe" && !isStripeConfigured()) return fail("stripe_config");
 
   const order: OrderRecord = {
@@ -62,12 +58,12 @@ export async function placeOrder(input: CheckoutInput) {
     customer_id: null,
     customer_name: name,
     customer_phone: phone,
-    delivery_area: zone.id,
+    delivery_area: "",
     delivery_address: address,
     order_notes: notes || null,
     items: snapshots,
     subtotal_aed: subtotal,
-    delivery_fee_aed: zone.fee_aed,
+    delivery_fee_aed: 0,
     total_aed: total,
     payment_method: input.paymentMethod,
     payment_status: "pending",

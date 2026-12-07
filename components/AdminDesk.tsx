@@ -3,14 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import { deleteDish, saveBranchSettings, saveDish, saveOfferList, setAdminOrderStatus, setDishAvailability, setDishPrice, uploadDishImage } from "@/app/actions/admin";
+import { deleteDish, saveBranchSettings, saveDish, saveOfferList, savePeopleDeals, setAdminOrderStatus, setDishAvailability, setDishPrice, uploadDishImage } from "@/app/actions/admin";
 import { createBrowserSupabase } from "@/lib/supabase-browser";
 import { categories } from "@/lib/seed-data";
 import { formatAed, formatWhen, isTodayInDubai } from "@/lib/format";
 import { scalePortions } from "@/lib/pricing";
+import { boardPortions } from "@/lib/persons";
 import { whatsappLink } from "@/lib/whatsapp";
 import { Icon, type IconName } from "@/components/Icons";
 import { btnGhost, btnPrimary, fieldClass } from "@/lib/styles";
+import type { PersonDeal } from "@/lib/catering";
 import type { BranchSettings, Locale, MenuItem, Offer, OrderRecord, OrderStatus } from "@/lib/types";
 
 const tabs = ["menu", "offers", "orders", "settings"] as const;
@@ -40,12 +42,14 @@ export function AdminDesk({
   initialOrders,
   initialOffers,
   initialBranch,
+  initialDeals,
   mode,
 }: {
   initialItems: MenuItem[];
   initialOrders: OrderRecord[];
   initialOffers: Offer[];
   initialBranch: BranchSettings;
+  initialDeals: PersonDeal[];
   mode: "session" | "service" | "file";
 }) {
   const locale = useLocale() as Locale;
@@ -57,6 +61,7 @@ export function AdminDesk({
   const [orders, setOrders] = useState(initialOrders);
   const [offers, setOffers] = useState(initialOffers);
   const [branch, setBranch] = useState(initialBranch);
+  const [deals, setDeals] = useState(initialDeals);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<typeof blankDish | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -95,6 +100,7 @@ export function AdminDesk({
   useEffect(() => setOrders(initialOrders), [initialOrders]);
   useEffect(() => setOffers(initialOffers), [initialOffers]);
   useEffect(() => setBranch(initialBranch), [initialBranch]);
+  useEffect(() => setDeals(initialDeals), [initialDeals]);
 
   useEffect(() => {
     if (!notice) return;
@@ -326,7 +332,7 @@ export function AdminDesk({
           {visibleItems.length === 0 ? <p className="mt-6 text-sm text-mute">{tx("No dishes match.", "لا توجد أطباق.")}</p> : null}
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {visibleItems.map((item) => {
-              const board = [...new Set(item.portions.map((portion) => portion.price_aed))];
+              const board = [...new Set(boardPortions(item).map((portion) => portion.price_aed))];
               const category = categories.find((entry) => entry.id === item.category_id);
               return (
                 <article key={item.id} className={`overflow-hidden rounded-2xl border bg-white ${item.is_available ? "border-line" : "border-[#f3c1c1]"}`}>
@@ -511,7 +517,7 @@ export function AdminDesk({
                     ))}
                   </select>
                 </div>
-                <p className="mt-2 text-sm text-mute">{order.delivery_area} · {order.delivery_address}</p>
+                <p className="mt-2 text-sm text-mute">{[order.delivery_area, order.delivery_address].filter(Boolean).join(" · ")}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <a className={`${btnGhost} min-h-11 px-4`} href={`tel:+${order.customer_phone.replace(/\D/g, "")}`}>{tx("Call", "اتصال")}</a>
                   <a className={`${btnPrimary} min-h-11 px-4`} href={whatsappLink(`${order.order_number}`, order.customer_phone)} target="_blank" rel="noreferrer">WhatsApp</a>
@@ -546,27 +552,43 @@ export function AdminDesk({
           <Field label="WhatsApp" value={branch.whatsapp_number} onChange={(value) => setBranch({ ...branch, whatsapp_number: value })} />
           <Field label={tx("Address (English)", "العنوان بالإنجليزية")} value={branch.address_en} onChange={(value) => setBranch({ ...branch, address_en: value })} />
           <Field label={tx("Address (Arabic)", "العنوان بالعربية")} value={branch.address_ar} onChange={(value) => setBranch({ ...branch, address_ar: value })} />
-          <div className="space-y-2">
-            <p className="text-sm font-semibold">{tx("Sharjah delivery zones", "مناطق توصيل الشارقة")}</p>
-            {branch.delivery_zones.map((zone, index) => (
-              <div key={`${zone.id}-${index}`} className="grid gap-2 sm:grid-cols-[1fr_1fr_6rem_auto]">
-                <input className={fieldClass} value={zone.name_en} onChange={(event) => updateZone(index, { name_en: event.target.value })} placeholder="Al Majaz" />
-                <input className={fieldClass} value={zone.name_ar} onChange={(event) => updateZone(index, { name_ar: event.target.value })} placeholder="المجاز" />
-                <input className={fieldClass} inputMode="decimal" value={zone.fee_aed} onChange={(event) => updateZone(index, { fee_aed: Number(event.target.value) })} />
-                <button type="button" className="text-sm font-semibold text-[#e31c23]" onClick={() => setBranch({ ...branch, delivery_zones: branch.delivery_zones.filter((_, item) => item !== index) })}>
-                  {tx("Remove", "حذف")}
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className={btnGhost}
-              onClick={() => setBranch({ ...branch, delivery_zones: [...branch.delivery_zones, { id: `zone-${branch.delivery_zones.length + 1}`, name_en: "", name_ar: "", fee_aed: 0 }] })}
-            >
-              {tx("Add zone", "أضف منطقة")}
-            </button>
-          </div>
           <button className={btnPrimary} type="submit">{tx("Save settings", "حفظ الإعدادات")}</button>
+        </form>
+      ) : null}
+
+      {tab === "settings" ? (
+        <form
+          className="mt-5 space-y-3 rounded-2xl border border-line bg-white p-4"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const result = await savePeopleDeals(deals);
+            setNotice(result.ok ? tx("People prices saved. The menu uses these now.", "تم حفظ أسعار الأشخاص. القائمة تستخدمها الآن.") : tx("People prices could not be saved.", "تعذر حفظ أسعار الأشخاص."));
+            if (result.ok) router.refresh();
+          }}
+        >
+          <h2 className="text-lg font-semibold text-ink">{tx("People prices", "أسعار الأشخاص")}</h2>
+          <p className="text-sm text-mute">
+            {tx(
+              "Biryani and pulao for 2, 4, 6, and 10 people, with water, a cold drink, and the decorated thali. Harees, zarda, and iftar follow the dish price on the menu.",
+              "برياني وبلاو لـ ٢ و٤ و٦ و١٠ أشخاص، مع ماء ومشروب بارد والصينية المزينة. الهريس والزرطة والإفطار تتبع سعر الطبق في القائمة.",
+            )}
+          </p>
+          {deals.map((deal, index) => (
+            <div key={deal.id} className="grid gap-3 sm:grid-cols-3">
+              <p className="self-end text-sm font-semibold">{tx(`${deal.persons} people`, `${deal.persons} أشخاص`)}</p>
+              <Field
+                label={tx("Weight (kg)", "الوزن (كغ)")}
+                value={String(deal.kg)}
+                onChange={(value) => setDeals(deals.map((entry, entryIndex) => (entryIndex === index ? { ...entry, kg: Number(value) } : entry)))}
+              />
+              <Field
+                label={tx("Price (AED)", "السعر بالدرهم")}
+                value={String(deal.aed)}
+                onChange={(value) => setDeals(deals.map((entry, entryIndex) => (entryIndex === index ? { ...entry, aed: Number(value) } : entry)))}
+              />
+            </div>
+          ))}
+          <button className={btnPrimary} type="submit">{tx("Save people prices", "حفظ أسعار الأشخاص")}</button>
         </form>
       ) : null}
 
@@ -718,13 +740,6 @@ export function AdminDesk({
       ) : null}
     </div>
   );
-
-  function updateZone(index: number, patch: Partial<BranchSettings["delivery_zones"][number]>) {
-    setBranch({
-      ...branch,
-      delivery_zones: branch.delivery_zones.map((zone, item) => (item === index ? { ...zone, ...patch } : zone)),
-    });
-  }
 }
 
 function Field({ label, value, onChange }: { label: string; value: string | number; onChange: (value: string) => void }) {

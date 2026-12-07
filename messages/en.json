@@ -10,6 +10,7 @@
     "loginTitle": "Staff login"
   },
   "nav": {
+    "deals": "Best Deals",
     "menu": "Menu",
     "iftar": "Ramadan Iftar",
     "catering": "Order a tray",
@@ -23,14 +24,15 @@
   "hero": {
     "eyebrow": "Al Taj Al Ramady · Kitchen & Restaurant",
     "title": "Chicken and mutton biryani in Sharjah.",
-    "subtitle": "The board prices are on the card: trays from AED 10, harees from AED 5, and the Ramadan iftar meal at AED 5.5 with one laban and two dates.",
+    "subtitle": "The board prices are on the card: trays from AED 10, harees from AED 5, and the Ramadan iftar meal at AED 7 with one laban, two dates, and one water.",
     "order": "Order from the board",
     "whatsapp": "Send a tray on WhatsApp",
     "open": "Open now · delivering across Sharjah",
     "closed": "Closed · service 11:00–23:30",
     "hours": "Every day, 11:00 to 23:30",
     "showcase": "From the board",
-    "showcaseNote": "Chicken biryani and mutton biryani, priced as printed."
+    "showcaseNote": "Chicken biryani and mutton biryani, priced as printed.",
+    "slide": "Slide {n}"
   },
   "trust": {
     "commission": "0% app commission",
@@ -43,18 +45,22 @@
   "menu": {
     "eyebrow": "The board",
     "title": "Biryani, pulao, and Ramadan iftar.",
-    "subtitle": "Pick the tray size on the card. Iftar meals include one laban and two dates.",
+    "subtitle": "Pick the tray size on the card. Iftar meals include one laban, two dates, and one water.",
     "filters": {
+      "deals": "Best Deals",
       "all": "All",
-      "biryani": "Chicken & Mutton Biryani",
-      "pulao": "Chicken & Mutton Pulao",
+      "biryani": "Biryani",
+      "pulao": "Pulao",
       "house": "Harees & Zarda",
-      "iftar": "Ramadan Iftar"
+      "iftar": "Iftar"
     },
+    "dealsHint": "Pick how many people. Each deal is a decorated thali with water and a cold drink.",
+    "orderDeal": "Order this deal",
     "add": "Add to cart",
     "added": "Added",
     "soldOut": "Sold out",
     "spice": "Spice",
+    "people": "People",
     "portion": "Portion",
     "addons": "Add-ons",
     "inquire": "Inquire on WhatsApp",
@@ -71,10 +77,10 @@
   "catering": {
     "eyebrow": "Ramadan & trays",
     "title": "Send the board order on WhatsApp.",
-    "subtitle": "Choose the dish and the printed size. Iftar meals are AED 5.5 with one laban and two dates. Ask for Irfan.",
+    "subtitle": "Choose the dish and the printed size. Iftar meals are AED 7 with one laban, two dates, and one water. Ask for Irfan.",
     "stepDish": "Dish",
     "stepSize": "Size on the board",
-    "stepDetails": "When and where",
+    "stepDetails": "When",
     "guests": "Guest count",
     "date": "Event date",
     "time": "Time",
@@ -83,10 +89,16 @@
     "notesPlaceholder": "Iftar, extra laban, spice note…",
     "rice": "Tray weight",
     "includes": "Included",
-    "iftarIncludes": "1 laban, 2 dates",
+    "iftarIncludes": "1 laban, 2 dates, 1 water",
     "from": "Board price",
     "send": "Send inquiry on WhatsApp",
     "fine": "This uses the prices printed on the board. The kitchen confirms the tray on WhatsApp.",
+    "dealsTitle": "Deals",
+    "peopleTitle": "For how many people",
+    "peopleBody": "2, 4, 6, or 10 people. The weight and the price follow the board.",
+    "dealsBody": "Each tray includes water, a cold drink, and a decorated thali. The weight and the price are the ones saved in the kitchen desk.",
+    "dealIncludes": "Water, cold drink, and a decorated thali",
+    "dealFine": "Each person gets one water and one cold drink, and the tray comes on a decorated thali. The kitchen confirms it on WhatsApp.",
     "dishes": {
       "chicken-biryani": "Chicken Biryani",
       "mutton-biryani": "Mutton Biryani",
@@ -99,10 +111,14 @@
       "g700": "700g · small tray",
       "g900": "900g",
       "g1200": "1200g",
-      "iftar": "Iftar meal · AED 5.5"
+      "iftar": "Iftar meal · AED 7",
+      "p2": "2 people",
+      "p4": "4 people",
+      "p6": "6 people",
+      "p10": "10 people"
     },
     "pageTitle": "Order a tray from the board.",
-    "pageSubtitle": "Tell us the dish, the size, and the Sharjah area. WhatsApp opens with the details filled in."
+    "pageSubtitle": "Tell us the dish and the size. WhatsApp opens with the details filled in."
   },
   "cart": {
     "title": "Your order",

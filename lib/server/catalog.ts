@@ -1,9 +1,10 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { promises as fs } from "fs";
 import path from "path";
+import { withPersonPortions } from "@/lib/persons";
 import { scalePortions } from "@/lib/pricing";
 import { BRANCH_ID, seedById, seedMenu } from "@/lib/seed-data";
-import { readStoreFile } from "@/lib/server/store-file";
+import { readStoreFile, resolveDeals } from "@/lib/server/store-file";
 import { createPublicClient, createServiceClient } from "@/lib/supabase";
 import type { DishKind, MenuItem, MenuOverride, Portion } from "@/lib/types";
 
@@ -38,19 +39,24 @@ export async function getCatalog(): Promise<MenuItem[]> {
   if (remote) {
     const { data, error } = await remote.from("menu_items").select("*").eq("branch_id", BRANCH_ID);
     if (!error && data && data.length > 0) {
-      const remoteItems = (data as MenuRow[]).map(hydrateRow).filter((item) => !deleted.has(item.id));
+      const deals = resolveDeals(store.deals);
+      const remoteItems = (data as MenuRow[])
+        .map(hydrateRow)
+        .filter((item) => !deleted.has(item.id))
+        .map((item) => applyOverride(item, store.patches[item.id]));
       const remoteIds = new Set(remoteItems.map((item) => item.id));
       const added = store.custom.filter((item) => !deleted.has(item.id) && !remoteIds.has(item.id)).map(ensurePortion);
-      return sortMenu([...remoteItems, ...added]);
+      return sortMenu([...remoteItems, ...added]).map((item) => withPersonPortions(item, deals));
     }
   }
 
+  const deals = resolveDeals(store.deals);
   const overrides = await readOverrides();
   const seeded = seedMenu
     .filter((item) => !deleted.has(item.id))
     .map((item) => applyOverride(item, { ...overrides[item.id], ...store.patches[item.id] }));
   const custom = store.custom.filter((item) => !deleted.has(item.id)).map(ensurePortion);
-  return sortMenu([...seeded, ...custom]);
+  return sortMenu([...seeded, ...custom]).map((item) => withPersonPortions(item, deals));
 }
 
 export async function readOverrides(): Promise<Record<string, MenuOverride>> {
@@ -116,6 +122,7 @@ function hydrateRow(row: MenuRow): MenuItem {
     image_url: row.image_url || seed.image_url,
     is_deg_or_catering: row.is_deg_or_catering,
     serves_pax: row.serves_pax || seed.serves_pax,
+    serves_pax_ar: row.serves_pax_ar || priced.serves_pax_ar,
     is_available: row.is_available,
     tags: row.tags ?? seed.tags,
   };

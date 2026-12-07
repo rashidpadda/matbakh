@@ -42,13 +42,12 @@ export async function Footer() {
         <div>
           <p className="text-sm font-semibold">{t("explore")}</p>
           <div className="mt-3 flex flex-col gap-2 text-sm text-white/80 [&_a]:transition-colors [&_a]:hover:text-saffron">
+            <Link href="/#best-deals">{nav("deals")}</Link>
             <Link href="/#menu">{nav("menu")}</Link>
             <Link href="/ramadan-offers">{nav("iftar")}</Link>
             <Link href="/catering">{nav("catering")}</Link>
-            <Link href="/zones">{nav("zones")}</Link>
             <Link href="/account">{nav("account")}</Link>
           </div>
-          <p className="mt-4 text-xs text-white/50">{t("zones", { count: shop.delivery_zones.length })}</p>
         </div>
       </div>
     </footer>

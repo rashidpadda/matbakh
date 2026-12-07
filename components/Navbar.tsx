@@ -12,10 +12,10 @@ import { quickWhatsappLink } from "@/lib/whatsapp";
 import type { Locale } from "@/lib/types";
 
 const links = [
+  { href: "/#best-deals", key: "deals" },
   { href: "/#menu", key: "menu" },
   { href: "/ramadan-offers", key: "iftar" },
   { href: "/catering", key: "catering" },
-  { href: "/zones", key: "zones" },
 ] as const;
 
 export function Navbar() {
@@ -60,7 +60,15 @@ export function Navbar() {
         </Link>
         <nav className="ms-auto hidden items-center gap-5 md:flex">
           {links.map((link) => (
-            <Link key={link.key} href={link.href} className="nav-link text-sm font-medium text-mute transition-colors hover:text-ink">
+            <Link
+              key={link.key}
+              href={link.href}
+              className={
+                link.key === "deals"
+                  ? "rounded-full bg-saffron-tint px-3 py-1.5 text-sm font-semibold text-ink"
+                  : "nav-link text-sm font-medium text-mute transition-colors hover:text-ink"
+              }
+            >
               {t(link.key)}
             </Link>
           ))}
@@ -108,7 +116,9 @@ export function Navbar() {
           <Link
             key={link.key}
             href={link.href}
-            className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-line bg-mist px-3.5 text-sm font-semibold text-ink"
+            className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 text-sm font-semibold ${
+              link.key === "deals" ? "bg-saffron text-white" : "border border-line bg-mist text-ink"
+            }`}
           >
             {t(link.key)}
           </Link>

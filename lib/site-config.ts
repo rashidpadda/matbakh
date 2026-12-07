@@ -9,12 +9,12 @@ export const seoCopy = {
   en: {
     title: "Best Mutton & Chicken Biryani in Sharjah | Al Taj Al Ramady",
     description:
-      "Order chicken and mutton biryani, pulao, harees, and zarda from Al Taj Al Ramady in Sharjah. Board trays from AED 10. Ramadan iftar boxes are AED 5.5 with one laban and two dates. Delivery in Al Majaz, Al Nahda, Muwaileh, and Al Khan.",
+      "Order chicken and mutton biryani, pulao, harees, and zarda from Al Taj Al Ramady in Sharjah. Board trays from AED 10. Ramadan iftar boxes are AED 7 with one laban, two dates, and one water. Delivery in Al Majaz, Al Nahda, Muwaileh, and Al Khan.",
   },
   ar: {
     title: "أفضل برياني لحم ودجاج في الشارقة | التاج الرمادي",
     description:
-      "اطلب برياني دجاج ولحم وبلاو وهريس وزرطة من مطبخ ومطعم التاج الرمادي في الشارقة. صواني اللوحة من ١٠ دراهم، وصندوق الإفطار الرمضاني بـ ٥٫٥ درهم مع لبن وتمرين. توصيل إلى المجاز والنهضة والمويلح والخان.",
+      "اطلب برياني دجاج ولحم وبلاو وهريس وزرطة من مطبخ ومطعم التاج الرمادي في الشارقة. صواني اللوحة من ١٠ دراهم، وصندوق الإفطار الرمضاني بـ ٧ دراهم مع لبن وتمرين وماء. توصيل إلى المجاز والنهضة والمويلح والخان.",
   },
 } as const;
 
@@ -29,7 +29,7 @@ export const neighborhoods = [
   "University City",
 ] as const;
 
-export const publicPaths = ["", "/catering", "/zones", "/ramadan-offers"] as const;
+export const publicPaths = ["", "/catering", "/ramadan-offers"] as const;
 
 const seoSlugByItem: Record<string, string> = {
   "chicken-biryani": "chicken-biryani-sharjah",
@@ -66,21 +66,21 @@ export const faqs = [
   },
   {
     q_en: "Do you deliver mutton biryani and pulao across Sharjah?",
-    a_en: "Yes. Chicken and mutton biryani and pulao deliver across the Sharjah zones on the site, including Al Majaz, Al Khan, Al Nahda, Muwaileh, Al Taawun, and University City. The delivery fee is shown before you pay.",
+    a_en: "Yes. Chicken and mutton biryani and pulao deliver across Sharjah, including Al Majaz, Al Khan, Al Nahda, Muwaileh, Al Taawun, and University City.",
     q_ar: "هل توصلون برياني اللحم والبلاو داخل الشارقة؟",
-    a_ar: "نعم. برياني وبلاو الدجاج واللحم يوصل إلى مناطق الشارقة المعروضة في الموقع، ومنها المجاز والخان والنهضة والمويلح والتعاون والمدينة الجامعية. تظهر رسوم التوصيل قبل الدفع.",
+    a_ar: "نعم. برياني وبلاو الدجاج واللحم يوصل داخل الشارقة، ومنها المجاز والخان والنهضة والمويلح والتعاون والمدينة الجامعية.",
   },
   {
     q_en: "How do I order Ramadan iftar boxes in bulk for a gathering in Sharjah?",
-    a_en: "Each iftar box on the board is AED 5.5 and includes the chosen biryani or pulao, one laban, and two dates. Add boxes in the cart, or send the quantity, dish, area, and time on WhatsApp. The kitchen confirms larger orders before they are packed.",
+    a_en: "Each iftar box on the board is AED 7 and includes the chosen biryani or pulao, one laban, two dates, and one water. Add boxes in the cart, or send the quantity, dish, area, and time on WhatsApp. The kitchen confirms larger orders before they are packed.",
     q_ar: "كيف أطلب صناديق إفطار رمضان بالجملة لتجمع في الشارقة؟",
-    a_ar: "صندوق الإفطار على اللوحة بـ ٥٫٥ درهم ويشمل البرياني أو البلاو الذي تختاره مع لبن وتمرين. أضف الصناديق إلى السلة، أو أرسل الكمية والطبق والمنطقة والوقت على واتساب. المطبخ يؤكد الطلبات الكبيرة قبل التجهيز.",
+    a_ar: "صندوق الإفطار على اللوحة بـ ٧ دراهم ويشمل البرياني أو البلاو الذي تختاره مع لبن وتمرين وماء. أضف الصناديق إلى السلة، أو أرسل الكمية والطبق والمنطقة والوقت على واتساب. المطبخ يؤكد الطلبات الكبيرة قبل التجهيز.",
   },
   {
     q_en: "Can I pay cash on delivery or by card?",
-    a_en: "Yes. Checkout offers cash on delivery. Card and Apple Pay appear when online payment is switched on for the kitchen. The price on the card is the price you pay, plus the Sharjah delivery fee for your area.",
+    a_en: "Yes. Checkout offers cash on delivery. Card and Apple Pay appear when online payment is switched on for the kitchen. The price on the card is the price you pay.",
     q_ar: "هل يمكن الدفع عند الاستلام أو بالبطاقة؟",
-    a_ar: "نعم. الدفع عند الاستلام متاح في السلة. البطاقة وApple Pay تظهر عندما يكون الدفع الإلكتروني مفعّلاً للمطبخ. السعر على البطاقة هو ما تدفعه، مضافاً إليه رسوم التوصيل في الشارقة حسب منطقتك.",
+    a_ar: "نعم. الدفع عند الاستلام متاح في السلة. البطاقة وApple Pay تظهر عندما يكون الدفع الإلكتروني مفعّلاً للمطبخ. السعر على البطاقة هو ما تدفعه.",
   },
 ] as const;
 
@@ -90,11 +90,11 @@ export const ramadanOffers = [
     title_en: "Iftar box",
     title_ar: "صندوق الإفطار",
     body_en:
-      "Chicken or mutton biryani, or chicken or mutton pulao, with one laban and two dates. AED 5.5 a box on the Ramadan board. Book a few boxes in the cart, or send a bulk count on WhatsApp for a gathering.",
+      "Chicken or mutton biryani, or chicken or mutton pulao, with one laban, two dates, and one water. AED 7 a box on the Ramadan board. Book a few boxes in the cart, or send a bulk count on WhatsApp for a gathering.",
     body_ar:
-      "برياني دجاج أو لحم، أو بلاو دجاج أو لحم، مع لبن وتمرين. ٥٫٥ درهم للصندوق على لوحة رمضان. أضف الصناديق إلى السلة، أو أرسل الكمية على واتساب للتجمع.",
-    price_en: "AED 5.5",
-    price_ar: "٥٫٥ د.إ",
+      "برياني دجاج أو لحم، أو بلاو دجاج أو لحم، مع لبن وتمرين وماء. ٧ دراهم للصندوق على لوحة رمضان. أضف الصناديق إلى السلة، أو أرسل الكمية على واتساب للتجمع.",
+    price_en: "AED 7",
+    price_ar: "٧ د.إ",
     wa_en: "Hello Al Taj Al Ramady, I want Ramadan iftar boxes in Sharjah.\nDish:\nQuantity:\nArea:\nTime:",
     wa_ar: "السلام عليكم التاج الرمادي، أبغى صناديق إفطار رمضان في الشارقة.\nالطبق:\nالكمية:\nالمنطقة:\nالوقت:",
   },

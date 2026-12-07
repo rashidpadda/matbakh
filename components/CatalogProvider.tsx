@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { personDeals, type PersonDeal } from "@/lib/catering";
 import { branch, deliveryZones } from "@/lib/seed-data";
 import type { BranchSettings, MenuItem } from "@/lib/types";
 
@@ -15,21 +16,26 @@ const fallbackSettings: BranchSettings = {
 };
 
 const SettingsContext = createContext<BranchSettings>(fallbackSettings);
+const DealsContext = createContext<PersonDeal[]>(personDeals);
 
 export function CatalogProvider({
   initialItems,
   settings = fallbackSettings,
+  deals = personDeals,
   children,
 }: {
   initialItems: MenuItem[];
   settings?: BranchSettings;
+  deals?: PersonDeal[];
   children: React.ReactNode;
 }) {
   const [items, setItems] = useState(initialItems);
   useEffect(() => setItems(initialItems), [initialItems]);
   return (
     <CatalogContext.Provider value={items}>
-      <SettingsContext.Provider value={settings}>{children}</SettingsContext.Provider>
+      <SettingsContext.Provider value={settings}>
+        <DealsContext.Provider value={deals}>{children}</DealsContext.Provider>
+      </SettingsContext.Provider>
     </CatalogContext.Provider>
   );
 }
@@ -40,4 +46,8 @@ export function useCatalog() {
 
 export function useShopSettings() {
   return useContext(SettingsContext);
+}
+
+export function useDeals() {
+  return useContext(DealsContext);
 }

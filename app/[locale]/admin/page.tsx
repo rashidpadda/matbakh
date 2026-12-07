@@ -7,6 +7,7 @@ import { getBranchSettings } from "@/lib/server/branch-settings";
 import { getCatalog } from "@/lib/server/catalog";
 import { getManageableOffers } from "@/lib/server/offers";
 import { listOrders } from "@/lib/server/orders";
+import { getPeopleDeals } from "@/lib/server/store-file";
 import { dataBackend } from "@/lib/supabase";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -29,12 +30,13 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
 }
 
 async function AdminLoader() {
-  const [items, orders, offers, branch, mode] = await Promise.all([
+  const [items, orders, offers, branch, deals, mode] = await Promise.all([
     getCatalog(),
     listOrders(),
     getManageableOffers(),
     getBranchSettings(),
+    getPeopleDeals(),
     dataBackend(),
   ]);
-  return <AdminDesk initialItems={items} initialOrders={orders} initialOffers={offers} initialBranch={branch} mode={mode} />;
+  return <AdminDesk initialItems={items} initialOrders={orders} initialOffers={offers} initialBranch={branch} initialDeals={deals} mode={mode} />;
 }

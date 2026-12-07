@@ -8,11 +8,13 @@ import {
   persistDeleteDish,
   persistMenuPatch,
   persistNewDish,
+  persistDeals,
   persistOffers,
   requireAdmin,
   saveUploadedImage,
 } from "@/lib/server/menu-admin";
 import { updateOrderStatus } from "@/lib/server/orders";
+import type { PersonDeal } from "@/lib/catering";
 import type { BranchSettings, DeliveryZone, MenuItem, Offer, OfferCta, OrderStatus } from "@/lib/types";
 
 const statuses: OrderStatus[] = ["new", "preparing", "out_for_delivery", "delivered", "cancelled"];
@@ -69,6 +71,12 @@ export async function saveOfferList(offers: Offer[]) {
   if (!(await requireAdmin())) return { ok: false as const, error: "auth" as const };
   const clean = offers.map(cleanOffer).filter((offer): offer is Offer => offer != null);
   return persistOffers(clean, true);
+}
+
+export async function savePeopleDeals(input: PersonDeal[]) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "auth" as const };
+  if (!Array.isArray(input) || input.length === 0) return { ok: false as const, error: "save" as const };
+  return persistDeals(input);
 }
 
 export async function saveBranchSettings(input: BranchSettings) {

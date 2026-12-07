@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
-import { cateringDishes, estimateCatering, isCateringDish, isCateringSize, sizesForDish } from "@/lib/catering";
-import { useShopSettings } from "@/components/CatalogProvider";
+import { useCatalog, useDeals } from "@/components/CatalogProvider";
+import { cateringDishes, estimateCatering, isCateringDish, isCateringSize, isPersonDeal, personOffer, sizesForDish } from "@/lib/catering";
 import { formatAed, formatKg } from "@/lib/format";
+import { cateringQuotes } from "@/lib/persons";
 import { cateringInquiryLink } from "@/lib/whatsapp";
 import { btnWhatsapp, fieldClass } from "@/lib/styles";
 import type { CateringDish, CateringSize, Locale } from "@/lib/types";
@@ -18,13 +20,13 @@ export function CateringBuilder({
 }) {
   const t = useTranslations("catering");
   const locale = useLocale() as Locale;
-  const shop = useShopSettings();
+  const catalog = useCatalog();
+  const deals = useDeals();
   const [dish, setDish] = useState<CateringDish>("chicken-biryani");
   const [size, setSize] = useState<CateringSize>("g900");
   const [spice, setSpice] = useState<"mild" | "medium" | "spicy">("medium");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("19:00");
-  const [area, setArea] = useState(shop.delivery_zones[0]?.id ?? "al-majaz");
   const [notes, setNotes] = useState("");
   const spices = useTranslations("spices");
 
@@ -39,21 +41,21 @@ export function CateringBuilder({
     setDate(tomorrow.toISOString().slice(0, 10));
   }, []);
 
-  const estimate = useMemo(() => estimateCatering(dish, size), [dish, size]);
+  const quotes = useMemo(() => cateringQuotes(catalog.find((item) => item.slug === dish), dish), [catalog, dish]);
+  const estimate = useMemo(() => estimateCatering(dish, size, deals, quotes), [deals, dish, quotes, size]);
   const sizes = sizesForDish(dish);
-  const zone = shop.delivery_zones.find((entry) => entry.id === area) ?? shop.delivery_zones[0] ?? { id: area, name_en: area, name_ar: area, fee_aed: 0 };
+  const partyTray = dish === "harees" || dish === "zarda";
   const dishLabel = t(`dishes.${dish}`);
   const sizeLabel = t(`sizes.${size}`);
-  const areaLabel = locale === "ar" ? zone.name_ar : zone.name_en;
   const spiceLabel = spices(spice);
   const link = cateringInquiryLink(locale, {
     dish: dishLabel,
     size: sizeLabel,
     spice: spiceLabel,
     when: `${date} ${time}`,
-    area: areaLabel,
     tray: estimate.riceKg > 0 ? formatKg(estimate.riceKg, locale) : sizeLabel,
     estimate: formatAed(estimate.fromAed, locale),
+    includes: isPersonDeal(size) && !partyTray ? t("dealIncludes") : undefined,
     notes,
   });
 
@@ -66,6 +68,35 @@ export function CateringBuilder({
             {heading ? t("pageTitle") : t("title")}
           </h2>
           <p className="mt-3 max-w-2xl text-mute">{heading ? t("pageSubtitle") : t("subtitle")}</p>
+
+          <div id="deals" className="mt-8">
+            <h3 className="text-lg font-semibold text-ink">{partyTray ? t("peopleTitle") : t("dealsTitle")}</h3>
+            <p className="mt-1 max-w-2xl text-sm text-mute">{partyTray ? t("peopleBody") : t("dealsBody")}</p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {deals.map((deal) => {
+                const offer = personOffer(dish, deal.id, deals, quotes);
+                return (
+                  <button
+                    key={deal.id}
+                    type="button"
+                    onClick={() => setSize(deal.id)}
+                    aria-pressed={size === deal.id}
+                    className={`overflow-hidden rounded-2xl border text-start transition duration-200 ${
+                      size === deal.id ? "border-saffron bg-saffron text-white" : "border-line bg-white text-ink hover:border-saffron/40"
+                    }`}
+                  >
+                    <Image src={partyTray ? `/dishes/${dish}.jpg` : deal.image} alt="" width={480} height={320} className="h-24 w-full object-cover" />
+                    <span className="block px-3 pt-2 text-sm font-semibold">{t(`sizes.${deal.id}`)}</span>
+                    <span className={`mt-1 block px-3 text-xs ${size === deal.id ? "text-white/80" : "text-mute"}`}>{formatKg(offer?.riceKg ?? deal.kg, locale)}</span>
+                    {partyTray ? null : (
+                      <span className={`mt-1 block px-3 text-xs leading-4 text-balance ${size === deal.id ? "text-white/80" : "text-mute"}`}>{t("dealIncludes")}</span>
+                    )}
+                    <span className="mt-2 block px-3 pb-3 text-base font-semibold">{formatAed(offer?.fromAed ?? deal.aed, locale)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <ol className="mt-8 space-y-6">
             <li>
@@ -88,7 +119,7 @@ export function CateringBuilder({
             <li>
               <Step n="2" title={t("stepSize")} />
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {sizes.map((option) => (
+                {sizes.filter((option) => !isPersonDeal(option)).map((option) => (
                   <Choice key={option} active={size === option} onClick={() => setSize(option)}>
                     {t(`sizes.${option}`)}
                   </Choice>
@@ -115,16 +146,6 @@ export function CateringBuilder({
                 </label>
               </div>
               <label className="mt-3 block text-sm font-medium text-ink">
-                {t("area")}
-                <select className={`${fieldClass} mt-2`} value={area} onChange={(event) => setArea(event.target.value)}>
-                  {shop.delivery_zones.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {locale === "ar" ? entry.name_ar : entry.name_en}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="mt-3 block text-sm font-medium text-ink">
                 {t("notes")}
                 <textarea
                   className={`${fieldClass} mt-2 min-h-24`}
@@ -143,12 +164,13 @@ export function CateringBuilder({
           <h3 className="mt-1 text-2xl font-semibold text-ink">{sizeLabel}</h3>
           <dl className="mt-5 space-y-3 text-sm">
             {estimate.riceKg > 0 ? <Row label={t("rice")} value={formatKg(estimate.riceKg, locale)} /> : <Row label={t("includes")} value={t("iftarIncludes")} />}
+            {isPersonDeal(size) && !partyTray ? <Row label={t("includes")} value={t("dealIncludes")} /> : null}
             <Row label={t("from")} value={formatAed(estimate.fromAed, locale)} />
           </dl>
           <a href={link} target="_blank" rel="noreferrer" className={`${btnWhatsapp} mt-6 w-full`}>
             {t("send")}
           </a>
-          <p className="mt-3 text-xs leading-5 text-mute">{t("fine")}</p>
+          <p className="mt-3 text-xs leading-5 text-mute">{isPersonDeal(size) && !partyTray ? t("dealFine") : t("fine")}</p>
           </div>
         </aside>
       </div>

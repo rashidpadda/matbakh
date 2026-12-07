@@ -32,7 +32,7 @@ export type CateringDish =
   | "harees"
   | "zarda";
 
-export type CateringSize = "g700" | "g900" | "g1200" | "iftar";
+export type CateringSize = "g700" | "g900" | "g1200" | "iftar" | "p2" | "p4" | "p6" | "p10";
 
 export type DeliveryZone = {
   id: string;

@@ -6,7 +6,6 @@ import { Hero, TrustStrip } from "@/components/Hero";
 import { MenuSection } from "@/components/MenuSection";
 import { RamadanBanner } from "@/components/RamadanBanner";
 import { StructuredData, faqJsonLd } from "@/components/StructuredData";
-import { ZonesSection } from "@/components/ZonesSection";
 import { seoCopy } from "@/lib/site-config";
 import { pageAlternates, socialMeta } from "@/lib/seo";
 
@@ -32,7 +31,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <RamadanBanner locale={locale} />
       <TrustStrip />
       <CateringBuilder />
-      <ZonesSection compact />
       <FaqSection locale={locale} />
     </>
   );

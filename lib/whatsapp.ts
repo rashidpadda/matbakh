@@ -23,10 +23,11 @@ export type CateringInquiry = {
   size: string;
   spice: string;
   when: string;
-  area: string;
+  area?: string;
   tray: string;
   estimate: string;
   notes: string;
+  includes?: string;
 };
 
 export function cateringInquiryLink(locale: Locale, inquiry: CateringInquiry) {
@@ -38,8 +39,9 @@ export function cateringInquiryLink(locale: Locale, inquiry: CateringInquiry) {
           `الحجم: ${inquiry.size}`,
           `الحرارة: ${inquiry.spice}`,
           `الموعد: ${inquiry.when}`,
-          `المنطقة: ${inquiry.area}`,
+          inquiry.area ? `المنطقة: ${inquiry.area}` : "",
           `الوزن: ${inquiry.tray}`,
+          inquiry.includes ? `يشمل: ${inquiry.includes}` : "",
           `سعر اللوحة: ${inquiry.estimate}`,
           inquiry.notes ? `ملاحظات: ${inquiry.notes}` : "",
         ]
@@ -49,8 +51,9 @@ export function cateringInquiryLink(locale: Locale, inquiry: CateringInquiry) {
           `Size: ${inquiry.size}`,
           `Spice: ${inquiry.spice}`,
           `When: ${inquiry.when}`,
-          `Area: ${inquiry.area}`,
+          inquiry.area ? `Area: ${inquiry.area}` : "",
           `Tray: ${inquiry.tray}`,
+          inquiry.includes ? `Includes: ${inquiry.includes}` : "",
           `Board price: ${inquiry.estimate}`,
           inquiry.notes ? `Notes: ${inquiry.notes}` : "",
         ];

@@ -6,6 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { StructuredData, restaurantJsonLd } from "@/components/StructuredData";
 import { getBranchSettings } from "@/lib/server/branch-settings";
 import { getCatalog } from "@/lib/server/catalog";
+import { getPeopleDeals } from "@/lib/server/store-file";
 
 export default async function StoreLayout({
   children,
@@ -16,9 +17,9 @@ export default async function StoreLayout({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [items, settings] = await Promise.all([getCatalog(), getBranchSettings()]);
+  const [items, settings, deals] = await Promise.all([getCatalog(), getBranchSettings(), getPeopleDeals()]);
   return (
-    <CatalogProvider initialItems={items} settings={settings}>
+    <CatalogProvider initialItems={items} settings={settings} deals={deals}>
       <div className="store-shell flex min-h-svh flex-1 flex-col">
         <StructuredData data={restaurantJsonLd(locale)} />
         <Navbar />

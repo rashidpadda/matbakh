@@ -5,7 +5,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { lookupOrder } from "@/app/actions/checkout";
 import { useCatalog } from "@/components/CatalogProvider";
 import { useCartStore } from "@/lib/store";
-import { deliveryZones } from "@/lib/seed-data";
 import { formatAed, formatWhen } from "@/lib/format";
 import { btnPrimary, fieldClass } from "@/lib/styles";
 import type { Locale, OrderRecord } from "@/lib/types";
@@ -19,9 +18,7 @@ export function AccountHub() {
   const name = useCartStore((state) => state.customerName);
   const phone = useCartStore((state) => state.customerPhone);
   const address = useCartStore((state) => state.address);
-  const zoneId = useCartStore((state) => state.zoneId);
   const setCustomer = useCartStore((state) => state.setCustomer);
-  const setZone = useCartStore((state) => state.setZone);
   const recent = useCartStore((state) => state.recentOrders);
   const addLine = useCartStore((state) => state.addLine);
   const openCart = useCartStore((state) => state.openCart);
@@ -64,13 +61,6 @@ export function AccountHub() {
         <input className={fieldClass} value={name} placeholder={cart("name")} onChange={(event) => setCustomer({ customerName: event.target.value })} />
         <input className={fieldClass} value={phone} placeholder={cart("phone")} onChange={(event) => setCustomer({ customerPhone: event.target.value })} />
         <textarea className={`${fieldClass} min-h-20`} value={address} placeholder={cart("address")} onChange={(event) => setCustomer({ address: event.target.value })} />
-        <select className={fieldClass} value={zoneId} onChange={(event) => setZone(event.target.value)}>
-          {deliveryZones.map((zone) => (
-            <option key={zone.id} value={zone.id}>
-              {locale === "ar" ? zone.name_ar : zone.name_en}
-            </option>
-          ))}
-        </select>
       </form>
 
       <section className="mt-8">

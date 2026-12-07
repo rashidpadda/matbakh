@@ -8,7 +8,6 @@ import { finalizeStripePayment, placeOrder } from "@/app/actions/checkout";
 import { useCatalog } from "@/components/CatalogProvider";
 import { useCartStore } from "@/lib/store";
 import { priceLines } from "@/lib/pricing";
-import { useShopSettings } from "@/components/CatalogProvider";
 import { formatAed } from "@/lib/format";
 import { btnGhost, btnPrimary, fieldClass } from "@/lib/styles";
 import type { Locale, OrderRecord, PaymentMethod } from "@/lib/types";
@@ -102,8 +101,6 @@ function CartPanel() {
   const locale = useLocale() as Locale;
   const catalog = useCatalog();
   const items = useCartStore((state) => state.items);
-  const zoneId = useCartStore((state) => state.zoneId);
-  const setZone = useCartStore((state) => state.setZone);
   const customerName = useCartStore((state) => state.customerName);
   const customerPhone = useCartStore((state) => state.customerPhone);
   const address = useCartStore((state) => state.address);
@@ -121,11 +118,8 @@ function CartPanel() {
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
 
-  const shop = useShopSettings();
   const priced = useMemo(() => priceLines(catalog, items).filter((line) => line != null), [catalog, items]);
   const subtotal = priced.reduce((sum, line) => sum + (line?.total ?? 0), 0);
-  const zone = shop.delivery_zones.find((entry) => entry.id === zoneId) ?? shop.delivery_zones[0] ?? { id: zoneId, name_en: zoneId, name_ar: zoneId, fee_aed: 0 };
-  const total = subtotal + zone.fee_aed;
 
   async function submit() {
     setPending(true);
@@ -134,7 +128,7 @@ function CartPanel() {
       lines: items,
       customerName,
       customerPhone,
-      zoneId,
+      zoneId: "",
       address,
       notes,
       paymentMethod: method,
@@ -245,16 +239,6 @@ function CartPanel() {
               void submit();
             }}
           >
-            <label className="block text-sm font-medium">
-              {t("zone")}
-              <select className={`${fieldClass} mt-1`} value={zoneId} onChange={(event) => setZone(event.target.value)}>
-                {shop.delivery_zones.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {(locale === "ar" ? entry.name_ar : entry.name_en) + " · " + formatAed(entry.fee_aed, locale)}
-                  </option>
-                ))}
-              </select>
-            </label>
             <input className={fieldClass} placeholder={t("name")} autoComplete="name" value={customerName} onChange={(event) => setCustomer({ customerName: event.target.value })} required />
             <input className={fieldClass} placeholder={t("phone")} autoComplete="tel" inputMode="tel" value={customerPhone} onChange={(event) => setCustomer({ customerPhone: event.target.value })} required />
             <textarea className={`${fieldClass} min-h-20`} placeholder={t("address")} autoComplete="street-address" value={address} onChange={(event) => setCustomer({ address: event.target.value })} required />
@@ -271,7 +255,7 @@ function CartPanel() {
               </div>
               {!publishableKey ? <p className="mt-2 text-xs text-mute">{t("stripeMissing")}</p> : null}
             </fieldset>
-            <Totals subtotal={subtotal} fee={zone.fee_aed} total={total} locale={locale} />
+            <Totals total={subtotal} locale={locale} />
             {error ? (
               <p className="rounded-xl bg-saffron-tint px-3 py-2 text-sm text-ink">
                 {errors(error as "generic")}
@@ -343,12 +327,10 @@ function StripeStep({
   );
 }
 
-function Totals({ subtotal, fee, total, locale }: { subtotal: number; fee: number; total: number; locale: string }) {
+function Totals({ total, locale }: { total: number; locale: string }) {
   const t = useTranslations("cart");
   return (
-    <dl className="space-y-2 rounded-2xl bg-mist p-3 text-sm">
-      <div className="flex justify-between"><dt>{t("subtotal")}</dt><dd>{formatAed(subtotal, locale)}</dd></div>
-      <div className="flex justify-between"><dt>{t("delivery")}</dt><dd>{formatAed(fee, locale)}</dd></div>
+    <dl className="rounded-2xl bg-mist p-3 text-sm">
       <div className="flex justify-between text-base font-semibold"><dt>{t("total")}</dt><dd>{formatAed(total, locale)}</dd></div>
     </dl>
   );
