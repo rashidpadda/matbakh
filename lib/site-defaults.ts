@@ -42,7 +42,7 @@ export function defaultSiteSettings(): SiteSettings {
     dish_title_template: { en: "{name} in {city} | {brand}", ar: "{name} في {city} | {brand}" },
     pages: {
       home: {
-        seo_title: { en: "Best Mutton & Chicken Biryani in Sharjah | Al Taj Al Ramady", ar: "أفضل برياني لحم ودجاج في الشارقة | التاج الرمادي" },
+        seo_title: { en: "Al Taj Al Ramady Kitchen & Restaurant | Biryani in Sharjah", ar: "مطبخ ومطعم التاج الرمادي | برياني في الشارقة" },
         seo_description: {
           en: "Order chicken and mutton biryani, pulao, harees, and zarda from Al Taj Al Ramady in Sharjah. Board trays, family deals, and Ramadan iftar boxes. Delivery in Al Majaz, Al Nahda, Muwaileh, and Al Khan.",
           ar: "اطلب برياني دجاج ولحم وبلاو وهريس وزرطة من مطبخ ومطعم التاج الرمادي في الشارقة. صواني اللوحة وعروض العائلة وصناديق إفطار رمضان. توصيل إلى المجاز والنهضة والمويلح والخان.",

@@ -2,7 +2,16 @@ import type { Metadata } from "next";
 import { pick } from "@/lib/site-settings-schema";
 import type { BranchSettings, MenuItem, SiteSettings } from "@/lib/types";
 
-export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+/**
+ * The public address Google sees in canonicals, the sitemap and robots.txt.
+ * Set NEXT_PUBLIC_SITE_URL to the real domain. On Vercel, fall back to the
+ * project's production domain so a missing variable never publishes localhost.
+ */
+const vercelProductionHost = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
+export const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL || (vercelProductionHost ? `https://${vercelProductionHost}` : "http://localhost:3000")
+).replace(/\/$/, "");
 
 export const locales = ["en", "ar"] as const;
 
