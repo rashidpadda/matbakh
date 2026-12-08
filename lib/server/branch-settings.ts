@@ -9,6 +9,10 @@ export async function getBranchSettings(): Promise<BranchSettings> {
   cacheLife("minutes");
   cacheTag("branch");
 
+  // A save that could not reach Supabase lands in the store file, so that copy is the newest.
+  const store = await readStoreFile();
+  if (store.branch) return store.branch;
+
   const client = createPublicClient();
   if (client) {
     const { data, error } = await client
@@ -19,8 +23,7 @@ export async function getBranchSettings(): Promise<BranchSettings> {
     if (!error && data) return normalizeBranch(data as BranchSettings);
   }
 
-  const store = await readStoreFile();
-  return store.branch ?? seedBranchSettings();
+  return seedBranchSettings();
 }
 
 function normalizeBranch(row: BranchSettings): BranchSettings {

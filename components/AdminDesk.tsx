@@ -1,21 +1,25 @@
 "use client";
 
+import { Spinner } from "@/components/ui/Spinner";
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { deleteDish, saveBranchSettings, saveDish, saveOfferList, savePeopleDeals, setAdminOrderStatus, setDishAvailability, setDishPrice, uploadDishImage } from "@/app/actions/admin";
 import { createBrowserSupabase } from "@/lib/supabase-browser";
-import { categories } from "@/lib/seed-data";
 import { formatAed, formatWhen, isTodayInDubai } from "@/lib/format";
 import { scalePortions } from "@/lib/pricing";
 import { boardPortions } from "@/lib/persons";
 import { whatsappLink } from "@/lib/whatsapp";
 import { Icon, type IconName } from "@/components/Icons";
+import { AdminSiteSettings } from "@/components/AdminSiteSettings";
+import { AdminTextEditor } from "@/components/AdminTextEditor";
+import { AdminCategories } from "@/components/AdminCategories";
+import type { TextOverrides } from "@/lib/text-overrides";
 import { btnGhost, btnPrimary, fieldClass } from "@/lib/styles";
 import type { PersonDeal } from "@/lib/catering";
-import type { BranchSettings, Locale, MenuItem, Offer, OrderRecord, OrderStatus } from "@/lib/types";
+import type { BranchSettings, Category, Locale, MenuItem, Offer, OrderRecord, OrderStatus, SiteSettings } from "@/lib/types";
 
-const tabs = ["menu", "offers", "orders", "settings"] as const;
+const tabs = ["menu", "offers", "orders", "settings", "site", "text"] as const;
 type Tab = (typeof tabs)[number];
 const tagOptions = ["bestseller", "chicken", "mutton", "spicy"] as const;
 const orderStatuses: OrderStatus[] = ["new", "preparing", "out_for_delivery", "delivered", "cancelled"];
@@ -26,7 +30,7 @@ const blankDish = {
   name_ar: "",
   description_en: "",
   description_ar: "",
-  category_id: categories[0].id as string,
+  category_id: "",
   image_url: null as string | null,
   base_price_aed: 10,
   is_deg_or_catering: false,
@@ -43,6 +47,11 @@ export function AdminDesk({
   initialOffers,
   initialBranch,
   initialDeals,
+  initialSite,
+  siteUrl,
+  initialCategories,
+  baseText,
+  initialText,
   mode,
 }: {
   initialItems: MenuItem[];
@@ -50,6 +59,11 @@ export function AdminDesk({
   initialOffers: Offer[];
   initialBranch: BranchSettings;
   initialDeals: PersonDeal[];
+  initialSite: SiteSettings;
+  siteUrl: string;
+  initialCategories: Category[];
+  baseText: { en: Record<string, string>; ar: Record<string, string> };
+  initialText: TextOverrides;
   mode: "session" | "service" | "file";
 }) {
   const locale = useLocale() as Locale;
@@ -62,6 +76,7 @@ export function AdminDesk({
   const [offers, setOffers] = useState(initialOffers);
   const [branch, setBranch] = useState(initialBranch);
   const [deals, setDeals] = useState(initialDeals);
+  const [categories, setCategories] = useState(initialCategories);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<typeof blankDish | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -104,7 +119,7 @@ export function AdminDesk({
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 2800);
+    const timer = window.setTimeout(() => setNotice(null), 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
 
@@ -297,7 +312,23 @@ export function AdminDesk({
           </button>
         ))}
       </div>
-      {notice ? <p className="mt-4 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-white">{notice}</p> : null}
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 md:bottom-8" role="status" aria-live="polite">
+        {notice ? (
+          <p key={notice} className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-white shadow-card">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/15" aria-hidden="true">
+              <Icon name="check" className="h-3.5 w-3.5" />
+            </span>
+            <span>{notice}</span>
+            <button type="button" onClick={() => setNotice(null)} className="ms-1 rounded-full px-2 text-white/60 hover:text-white" aria-label={tx("Dismiss", "إغلاق")}>
+              ×
+            </button>
+          </p>
+        ) : null}
+      </div>
+
+      {tab === "menu" ? (
+        <AdminCategories key={JSON.stringify(categories)} categories={categories} items={items} ar={ar} onSaved={setCategories} onNotice={setNotice} />
+      ) : null}
 
       {tab === "menu" ? (
         <section className="mt-4">
@@ -324,7 +355,7 @@ export function AdminDesk({
                 </button>
               ))}
             </div>
-            <button type="button" className={`${btnPrimary} sm:ms-auto`} onClick={() => { setFile(null); setFormError(null); setEditing({ ...blankDish }); }}>
+            <button type="button" className={`${btnPrimary} sm:ms-auto`} onClick={() => { setFile(null); setFormError(null); setEditing({ ...blankDish, category_id: categories[0]?.id ?? "" }); }}>
               <Icon name="plus" className="h-4 w-4" />
               {tx("Add dish", "أضف طبقاً")}
             </button>
@@ -543,7 +574,14 @@ export function AdminDesk({
           onSubmit={async (event) => {
             event.preventDefault();
             const result = await saveBranchSettings(branch);
-            setNotice(result.ok ? tx("Saved", "تم الحفظ") : result.error);
+            setNotice(
+              result.ok
+                ? tx("Saved", "تم الحفظ")
+                : tx(
+                    "Not saved. Check the names (2+ letters), the address (8+ letters), the WhatsApp number, and that every area has a name and a fee from 0 to 200.",
+                    "لم يُحفظ. تحقق من الاسم (حرفان على الأقل) والعنوان (٨ أحرف على الأقل) ورقم واتساب، وأن لكل منطقة اسماً ورسوماً من ٠ إلى ٢٠٠.",
+                  ),
+            );
             if (result.ok) router.refresh();
           }}
         >
@@ -552,6 +590,21 @@ export function AdminDesk({
           <Field label="WhatsApp" value={branch.whatsapp_number} onChange={(value) => setBranch({ ...branch, whatsapp_number: value })} />
           <Field label={tx("Address (English)", "العنوان بالإنجليزية")} value={branch.address_en} onChange={(value) => setBranch({ ...branch, address_en: value })} />
           <Field label={tx("Address (Arabic)", "العنوان بالعربية")} value={branch.address_ar} onChange={(value) => setBranch({ ...branch, address_ar: value })} />
+          <h3 className="pt-2 text-base font-semibold text-ink">{tx("Delivery areas", "مناطق التوصيل")}</h3>
+          <p className="text-sm text-mute">{tx("Area names and fees shown to customers. Keep at least one.", "أسماء المناطق والرسوم التي يراها العملاء. أبقِ منطقة واحدة على الأقل.")}</p>
+          {branch.delivery_zones.map((zone, index) => (
+            <div key={index} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[1fr_1fr_7rem_auto]">
+              <input className={fieldClass} aria-label={tx("Area (English)", "المنطقة بالإنجليزية")} placeholder={tx("Area (English)", "المنطقة بالإنجليزية")} value={zone.name_en} onChange={(event) => setBranch({ ...branch, delivery_zones: branch.delivery_zones.map((entry, entryIndex) => (entryIndex === index ? { ...entry, name_en: event.target.value } : entry)) })} />
+              <input className={fieldClass} dir="rtl" aria-label={tx("Area (Arabic)", "المنطقة بالعربية")} placeholder={tx("Area (Arabic)", "المنطقة بالعربية")} value={zone.name_ar} onChange={(event) => setBranch({ ...branch, delivery_zones: branch.delivery_zones.map((entry, entryIndex) => (entryIndex === index ? { ...entry, name_ar: event.target.value } : entry)) })} />
+              <input className={fieldClass} inputMode="decimal" aria-label={tx("Fee (AED)", "الرسوم بالدرهم")} placeholder={tx("Fee (AED)", "الرسوم")} value={String(zone.fee_aed)} onChange={(event) => setBranch({ ...branch, delivery_zones: branch.delivery_zones.map((entry, entryIndex) => (entryIndex === index ? { ...entry, fee_aed: event.target.value as unknown as number } : entry)) })} />
+              <button type="button" className={`${btnGhost} min-h-11 px-3 text-xs text-[#e31c23]`} disabled={branch.delivery_zones.length === 1} onClick={() => setBranch({ ...branch, delivery_zones: branch.delivery_zones.filter((_, entryIndex) => entryIndex !== index) })}>
+                {tx("Remove", "حذف")}
+              </button>
+            </div>
+          ))}
+          <button type="button" className={btnGhost} onClick={() => setBranch({ ...branch, delivery_zones: [...branch.delivery_zones, { id: "", name_en: "", name_ar: "", fee_aed: 0 }] })}>
+            {tx("Add area", "إضافة منطقة")}
+          </button>
           <button className={btnPrimary} type="submit">{tx("Save settings", "حفظ الإعدادات")}</button>
         </form>
       ) : null}
@@ -586,11 +639,37 @@ export function AdminDesk({
                 value={String(deal.aed)}
                 onChange={(value) => setDeals(deals.map((entry, entryIndex) => (entryIndex === index ? { ...entry, aed: Number(value) } : entry)))}
               />
+              <div className="flex items-center gap-3 sm:col-span-3">
+                {/* eslint-disable-next-line @next/next/no-img-element -- admin preview */}
+                <img src={deal.image} alt="" className="h-14 w-14 rounded-lg border border-line object-cover" />
+                <label className={`${btnGhost} min-h-9 cursor-pointer px-3 text-xs`}>
+                  {tx("Change photo", "تغيير الصورة")}
+                  <input
+                    className="sr-only"
+                    type="file"
+                    accept="image/*"
+                    onChange={async (event) => {
+                      const picked = event.target.files?.[0];
+                      if (!picked) return;
+                      const body = new FormData();
+                      body.set("file", picked);
+                      const uploaded = await uploadDishImage(body);
+                      if (uploaded.ok) setDeals(deals.map((entry, entryIndex) => (entryIndex === index ? { ...entry, image: uploaded.url } : entry)));
+                      else setNotice(tx("The photo was not uploaded.", "لم تُرفع الصورة."));
+                    }}
+                  />
+                </label>
+                <span className="text-xs text-mute">{tx("Saved with the people prices.", "تُحفظ مع أسعار الأشخاص.")}</span>
+              </div>
             </div>
           ))}
           <button className={btnPrimary} type="submit">{tx("Save people prices", "حفظ أسعار الأشخاص")}</button>
         </form>
       ) : null}
+
+      {tab === "text" ? <AdminTextEditor key={JSON.stringify(initialText)} baseEn={baseText.en} baseAr={baseText.ar} initialOverrides={initialText} ar={ar} onNotice={setNotice} /> : null}
+
+      {tab === "site" ? <AdminSiteSettings key={JSON.stringify(initialSite)} initialSite={initialSite} siteUrl={siteUrl} ar={ar} onNotice={setNotice} /> : null}
 
       {editing ? (
         <Modal title={editing.id ? tx("Edit dish", "تعديل الطبق") : tx("Add dish", "طبق جديد")} closeLabel={tx("Close", "إغلاق")} onClose={() => setEditing(null)}>
@@ -642,7 +721,7 @@ export function AdminDesk({
             </label>
             {formError ? <p className="rounded-2xl bg-[#fff1f0] px-4 py-3 text-sm font-semibold text-[#e31c23]">{formError}</p> : null}
             <div className="sticky bottom-0 -mx-5 border-t border-line bg-white px-5 py-3">
-              <button className={`${btnPrimary} w-full`} disabled={pending} type="submit">{pending ? tx("Saving", "جارٍ الحفظ") : tx("Save dish", "حفظ الطبق")}</button>
+              <button className={`${btnPrimary} w-full`} disabled={pending} type="submit">{pending ? <Spinner /> : null}{pending ? tx("Saving", "جارٍ الحفظ") : tx("Save dish", "حفظ الطبق")}</button>
             </div>
           </form>
         </Modal>
@@ -871,6 +950,8 @@ function tabIcon(tab: Tab): IconName {
   if (tab === "offers") return "tag";
   if (tab === "orders") return "receipt";
   if (tab === "settings") return "truck";
+  if (tab === "site") return "globe";
+  if (tab === "text") return "pencil";
   return "utensils";
 }
 
@@ -880,6 +961,8 @@ function label(tab: Tab, ar: boolean) {
     offers: ["Offers", "العروض"],
     orders: ["Orders", "الطلبات"],
     settings: ["Kitchen & delivery", "المطبخ والتوصيل"],
+    site: ["Site & SEO", "الموقع والبحث"],
+    text: ["Website text", "نصوص الموقع"],
   } as const;
   return ar ? names[tab][1] : names[tab][0];
 }

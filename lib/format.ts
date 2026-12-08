@@ -48,7 +48,13 @@ export function isTodayInDubai(iso: string, now = new Date()) {
   return time >= start.getTime() && time <= end.getTime();
 }
 
-export function isKitchenOpen(now = new Date()) {
+function minutesOf(clock: string) {
+  const [hour, minute] = clock.split(":").map(Number);
+  return (hour || 0) * 60 + (minute || 0);
+}
+
+/** Opening hours come from the admin. A closing time before the opening time runs past midnight. */
+export function isKitchenOpen(opens: string, closes: string, now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Dubai",
     hour: "2-digit",
@@ -58,7 +64,10 @@ export function isKitchenOpen(now = new Date()) {
   const hour = Number(parts.find((part) => part.type === "hour")?.value ?? "0");
   const minute = Number(parts.find((part) => part.type === "minute")?.value ?? "0");
   const mins = hour * 60 + minute;
-  return mins >= 11 * 60 && mins < 23 * 60 + 30;
+  const start = minutesOf(opens);
+  const end = minutesOf(closes);
+  if (start === end) return true;
+  return start < end ? mins >= start && mins < end : mins >= start || mins < end;
 }
 
 export function normalizePhone(input: string) {

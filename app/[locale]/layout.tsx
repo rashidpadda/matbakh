@@ -3,11 +3,13 @@ import { IBM_Plex_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { NavigationProgress } from "@/components/NavigationProgress";
 import { Providers } from "@/components/Providers";
 import { routing } from "@/i18n/routing";
-import { branch } from "@/lib/seed-data";
-import { seoCopy } from "@/lib/site-config";
-import { pageAlternates, socialMeta } from "@/lib/seo";
+import { getBranchSettings } from "@/lib/server/branch-settings";
+import { getSiteSettings } from "@/lib/server/site-settings";
+import { pick } from "@/lib/site-settings-schema";
+import { brandName, keywordList, languageAlternates, siteUrl, socialMeta } from "@/lib/seo";
 import "../globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -23,12 +25,10 @@ const plexArabic = IBM_Plex_Sans_Arabic({
   display: "swap",
 });
 
-export const viewport: Viewport = {
-  themeColor: "#F97316",
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-};
+export async function generateViewport(): Promise<Viewport> {
+  const site = await getSiteSettings();
+  return { themeColor: site.theme_color, width: "device-width", initialScale: 1, viewportFit: "cover" };
+}
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -36,15 +36,34 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
-  const copy = locale === "ar" ? seoCopy.ar : seoCopy.en;
+  const [site, shop] = await Promise.all([getSiteSettings(), getBranchSettings()]);
+  const title = pick(site.pages.home.seo_title, locale);
+  const description = pick(site.pages.home.seo_description, locale);
+  const brand = brandName(shop, locale);
   return {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-    title: { default: copy.title, template: `%s · ${locale === "ar" ? branch.name_ar : branch.name_en}` },
-    description: copy.description,
-    applicationName: branch.legal_en,
-    alternates: { languages: pageAlternates(locale)?.languages },
-    ...socialMeta(locale, copy.title, copy.description),
-    appleWebApp: { capable: true, title: locale === "ar" ? branch.name_ar : branch.legal_en, statusBarStyle: "default" },
+    metadataBase: new URL(siteUrl),
+    title: { default: title, template: `%s · ${brand}` },
+    description,
+    applicationName: pick(site.legal_name, locale),
+    keywords: keywordList(site, locale),
+    creator: pick(site.legal_name, locale),
+    publisher: pick(site.legal_name, locale),
+    category: "food",
+    formatDetection: { telephone: true, address: true, email: false },
+    alternates: { languages: languageAlternates() },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 },
+    },
+    verification: {
+      google: site.google_verification || undefined,
+      other: site.bing_verification ? { "msvalidate.01": site.bing_verification } : undefined,
+    },
+    // app/icon.svg, app/favicon.ico and app/apple-icon.png apply unless the admin uploaded a favicon.
+    icons: site.favicon_url ? { icon: site.favicon_url, shortcut: site.favicon_url, apple: site.favicon_url } : undefined,
+    ...socialMeta({ locale, title, description, site, shop }),
+    appleWebApp: { capable: true, title: brand, statusBarStyle: "default" },
     other: { google: "notranslate" },
   };
 }
@@ -58,6 +77,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   return (
     <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} translate="no" className={`${jakarta.variable} ${plexArabic.variable} h-full`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col bg-white text-ink antialiased">
+        <NavigationProgress />
         <NextIntlClientProvider messages={messages}>
           <Providers>{children}</Providers>
         </NextIntlClientProvider>

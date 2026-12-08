@@ -1,5 +1,6 @@
 "use client";
 
+import { Spinner } from "@/components/ui/Spinner";
 import { useState } from "react";
 import { useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -107,7 +108,7 @@ export function AdminLogin({ allowPin }: { allowPin: boolean }) {
             </div>
             {error ? <p role="alert" className="rounded-2xl bg-[#fff1f0] px-4 py-3 text-sm font-semibold text-[#e31c23]">{error}</p> : null}
             <button className={`${btnPrimary} w-full`} disabled={pending} type="submit">
-              <Icon name="login" className="h-4 w-4 rtl:-scale-x-100" />
+              {pending ? <Spinner /> : <Icon name="login" className="h-4 w-4 rtl:-scale-x-100" />}
               {pending ? tx("Signing in", "جارٍ الدخول") : tx("Sign in", "دخول")}
             </button>
           </form>

@@ -1,20 +1,23 @@
 import type { MetadataRoute } from "next";
-import { publicPaths, seoMenu, siteUrl } from "@/lib/site-config";
+import { getCatalog } from "@/lib/server/catalog";
+import { getSiteSettings } from "@/lib/server/site-settings";
+import { absoluteUrl, dishSeoSlug, languageAlternates, locales, publicPaths, siteUrl } from "@/lib/seo";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const paths = [...publicPaths, ...seoMenu.map((entry) => `/menu/${entry.seoSlug}`)];
-  return paths.flatMap((path) =>
-    (["en", "ar"] as const).map((locale) => ({
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [items, site] = await Promise.all([getCatalog(), getSiteSettings()]);
+  const pages = publicPaths.map((path) => ({ path, images: [] as string[] }));
+  const dishes = items.map((item) => ({
+    path: `/menu/${dishSeoSlug(item, site)}`,
+    images: item.image_url ? [absoluteUrl(item.image_url)] : [],
+  }));
+
+  return [...pages, ...dishes].flatMap(({ path, images }) =>
+    locales.map((locale) => ({
       url: `${siteUrl}/${locale}${path}`,
-      changeFrequency: path === "" ? "daily" : "weekly",
+      changeFrequency: path === "" ? ("daily" as const) : ("weekly" as const),
       priority: path === "" ? 1 : path.startsWith("/menu") ? 0.7 : 0.8,
-      alternates: {
-        languages: {
-          "en-AE": `${siteUrl}/en${path}`,
-          "ar-AE": `${siteUrl}/ar${path}`,
-          "x-default": `${siteUrl}/en${path}`,
-        },
-      },
+      images: images.length ? images : undefined,
+      alternates: { languages: languageAlternates(path) },
     })),
   );
 }

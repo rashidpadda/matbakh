@@ -1,5 +1,6 @@
 "use client";
 
+import { Spinner } from "@/components/ui/Spinner";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -43,7 +44,7 @@ export function StaffLogin() {
           <input className={`${fieldClass} mt-2`} inputMode="numeric" value={pin} onChange={(event) => setPin(event.target.value)} />
         </label>
         <p className="text-xs leading-5 text-mute">{t("pinHelp")}</p>
-        <button className={`${btnPrimary} w-full`} disabled={pending}>{t("enter")}</button>
+        <button className={`${btnPrimary} w-full`} disabled={pending}>{pending ? <Spinner /> : null}{t("enter")}</button>
       </form>
       <form
         className="mt-4 space-y-3 rounded-2xl border border-line bg-mist p-5"
@@ -63,7 +64,7 @@ export function StaffLogin() {
         <p className="text-sm font-semibold">{t("or")}</p>
         <input className={fieldClass} type="email" placeholder={t("email")} value={email} onChange={(event) => setEmail(event.target.value)} />
         <input className={fieldClass} type="password" placeholder={t("password")} value={password} onChange={(event) => setPassword(event.target.value)} />
-        <button className={`${btnDark} w-full`} disabled={pending}>{t("emailEnter")}</button>
+        <button className={`${btnDark} w-full`} disabled={pending}>{pending ? <Spinner /> : null}{t("emailEnter")}</button>
       </form>
       {error ? <p className="mt-4 text-sm">{errors(error as "generic")}</p> : null}
     </div>

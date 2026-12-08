@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { shimmer } from "@/lib/shimmer";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { useDishSeo } from "@/components/CatalogProvider";
 import type { PersonDeal } from "@/lib/catering";
 import { formatAed } from "@/lib/format";
 import { boardPortions } from "@/lib/persons";
-import { dishAlt } from "@/lib/site-config";
 import type { MenuItem } from "@/lib/types";
 
 const boardGroups = [
@@ -39,6 +40,7 @@ function slides(menu: MenuItem[], deals: PersonDeal[]): Slide[] {
 }
 
 export function BoardSlider({ locale, items, deals }: { locale: string; items: MenuItem[]; deals: PersonDeal[] }) {
+  const dishSeo = useDishSeo();
   const t = useTranslations("hero");
   const copy = useTranslations("catering");
   const frames = slides(items, deals);
@@ -97,14 +99,14 @@ export function BoardSlider({ locale, items, deals }: { locale: string; items: M
                 ? frame.items.map((dish, itemIndex) => (
                     <Link
                       key={dish.id}
-                      href={`/menu/${dish.slug}-sharjah`}
+                      href={dishSeo.href(dish)}
                       tabIndex={frameIndex === index ? 0 : -1}
                       className={`group overflow-hidden rounded-[24px] border border-line bg-white shadow-card ${frame.items.length < 2 ? "w-full max-w-[calc(50%-0.5rem)]" : "w-full"}`}
                     >
                       <div className="overflow-hidden bg-[#f4f1ec]">
-                        <Image
+                        <Image placeholder={shimmer}
                           src={dish.image_url || `/dishes/${dish.slug}.jpg`}
-                          alt={dishAlt(locale, dish.name_en, dish.name_ar)}
+                          alt={dishSeo.alt(locale, dish)}
                           width={640}
                           height={640}
                           priority={frameIndex === 0 && itemIndex === 0}
@@ -136,7 +138,7 @@ export function BoardSlider({ locale, items, deals }: { locale: string; items: M
                       className={`group overflow-hidden rounded-[24px] border border-line bg-white shadow-card ${frame.items.length < 2 ? "w-full max-w-[calc(50%-0.5rem)]" : "w-full"}`}
                     >
                       <div className="overflow-hidden bg-[#f4f1ec]">
-                        <Image
+                        <Image placeholder={shimmer}
                           src={deal.image}
                           alt={copy("dealIncludes")}
                           width={640}

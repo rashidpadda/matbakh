@@ -1,4 +1,4 @@
-import { addons, deliveryZones } from "@/lib/seed-data";
+import { addons } from "@/lib/seed-data";
 import type { Addon, CartLine, MenuItem, OrderItemSnapshot, SpiceLevel } from "@/lib/types";
 
 export function scalePortions(item: MenuItem, nextBase: number): MenuItem {
@@ -17,10 +17,6 @@ export function scalePortions(item: MenuItem, nextBase: number): MenuItem {
           : Math.max(1, Math.round(portion.price_aed * ratio)),
     })),
   };
-}
-
-export function zoneById(id: string) {
-  return deliveryZones.find((zone) => zone.id === id) ?? null;
 }
 
 export function selectedAddons(ids: string[]): Addon[] {

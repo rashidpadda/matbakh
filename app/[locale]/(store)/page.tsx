@@ -5,33 +5,33 @@ import { FaqSection } from "@/components/FaqSection";
 import { Hero, TrustStrip } from "@/components/Hero";
 import { MenuSection } from "@/components/MenuSection";
 import { RamadanBanner } from "@/components/RamadanBanner";
-import { StructuredData, faqJsonLd } from "@/components/StructuredData";
-import { seoCopy } from "@/lib/site-config";
-import { pageAlternates, socialMeta } from "@/lib/seo";
+import { StructuredData, compact, faqJsonLd } from "@/components/StructuredData";
+import { getBranchSettings } from "@/lib/server/branch-settings";
+import { getSiteSettings } from "@/lib/server/site-settings";
+import { pick } from "@/lib/site-settings-schema";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
-  const copy = locale === "ar" ? seoCopy.ar : seoCopy.en;
-  return {
-    title: { absolute: copy.title },
-    description: copy.description,
-    alternates: pageAlternates(locale),
-    ...socialMeta(locale, copy.title, copy.description),
-  };
+  const [site, shop] = await Promise.all([getSiteSettings(), getBranchSettings()]);
+  const copy = site.pages.home;
+  return pageMetadata({ locale, path: "", title: pick(copy.seo_title, locale), description: pick(copy.seo_description, locale), site, shop });
 }
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const site = await getSiteSettings();
+  const catering = site.pages.catering;
   return (
     <>
-      <StructuredData data={faqJsonLd(locale)} />
+      <StructuredData data={compact([faqJsonLd(locale, site.faqs)])} />
       <Hero locale={locale} />
       <MenuSection />
       <RamadanBanner locale={locale} />
       <TrustStrip />
-      <CateringBuilder />
-      <FaqSection locale={locale} />
+      <CateringBuilder copy={{ eyebrow: pick(catering.eyebrow, locale), heading: pick(catering.heading, locale), intro: pick(catering.intro, locale) }} />
+      <FaqSection locale={locale} site={site} />
     </>
   );
 }

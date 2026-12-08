@@ -32,7 +32,14 @@ export async function getCatalog(): Promise<MenuItem[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag("menu");
+  return loadCatalog();
+}
 
+/**
+ * Uncached read. Server actions that validate against the menu use this, because reading
+ * the cached copy before saving lets the action's re-render store that old copy again.
+ */
+export async function loadCatalog(): Promise<MenuItem[]> {
   const store = await readStoreFile();
   const deleted = new Set(store.deletedIds);
   const remote = createServiceClient() ?? createPublicClient();

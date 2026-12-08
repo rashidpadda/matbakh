@@ -1,22 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useShopSettings } from "@/components/CatalogProvider";
-import { branch } from "@/lib/seed-data";
+import { useShopSettings, useSiteSettings } from "@/components/CatalogProvider";
 import { mapLinks } from "@/lib/maps";
 
 export function OpenInMaps() {
   const t = useTranslations("footer");
   const locale = useLocale();
   const shop = useShopSettings();
-  const [android, setAndroid] = useState(false);
+  const site = useSiteSettings();
+  const android = useSyncExternalStore(noop, () => /Android/i.test(navigator.userAgent), () => false);
 
-  useEffect(() => {
-    setAndroid(/Android/i.test(navigator.userAgent));
-  }, []);
-
-  const links = mapLinks(branch).filter((link) => link.id !== "mapsOther" || android);
+  const place = { latitude: site.latitude, longitude: site.longitude, legal_en: site.legal_name.en, map_url: site.map_url };
+  const links = mapLinks(place).filter((link) => link.href).filter((link) => link.id !== "mapsOther" || android);
 
   return (
     <div className="mt-3">
@@ -43,4 +40,8 @@ export function OpenInMaps() {
       </div>
     </div>
   );
+}
+
+function noop() {
+  return () => {};
 }

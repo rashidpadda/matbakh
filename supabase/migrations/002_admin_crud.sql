@@ -209,7 +209,7 @@ insert into public.offers (
     'Iftar box', 'صندوق الإفطار',
     'Chicken or mutton biryani, or chicken or mutton pulao, with one laban and two dates. AED 5.5 a box on the Ramadan board.',
     'برياني دجاج أو لحم، أو بلاو دجاج أو لحم، مع لبن وتمرين. ٥٫٥ درهم للصندوق على لوحة رمضان.',
-    'AED 5.5', '٥٫٥ د.إ', null, 5.5, 'whatsapp',
+    'AED 7.0', '٥٫٥ د.إ', null, 7.0, 'whatsapp',
     'Hello Al Taj Al Ramady, I want Ramadan iftar boxes in Sharjah.',
     'السلام عليكم التاج الرمادي، أبغى صناديق إفطار رمضان في الشارقة.',
     true, 0

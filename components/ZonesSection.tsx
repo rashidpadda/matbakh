@@ -1,11 +1,12 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { getBranchSettings } from "@/lib/server/branch-settings";
+import { getSiteSettings } from "@/lib/server/site-settings";
 import { formatAed } from "@/lib/format";
 
 export async function ZonesSection({ compact = false }: { compact?: boolean }) {
   const t = await getTranslations("zones");
   const locale = await getLocale();
-  const settings = await getBranchSettings();
+  const [settings, site] = await Promise.all([getBranchSettings(), getSiteSettings()]);
   const zones = compact ? settings.delivery_zones.slice(0, 6) : settings.delivery_zones;
   return (
     <section className="mx-auto max-w-6xl px-4 py-8 md:py-14">
@@ -33,7 +34,7 @@ export async function ZonesSection({ compact = false }: { compact?: boolean }) {
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <article className="rounded-2xl bg-mist p-5">
             <h3 className="font-semibold">{t("hours")}</h3>
-            <p className="mt-2 text-sm leading-6 text-mute">{t("hoursBody")}</p>
+            <p className="mt-2 text-sm leading-6 text-mute">{t("hoursBody", { opens: site.opens, closes: site.closes })}</p>
           </article>
           <article className="rounded-2xl bg-ink p-5 text-white">
             <p className="text-sm leading-6 text-white/80">{t("outside")}</p>

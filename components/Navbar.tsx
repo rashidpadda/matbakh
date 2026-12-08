@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { BrandLogo } from "@/components/BrandArt";
-import { useShopSettings } from "@/components/CatalogProvider";
+import { useShopSettings, useSiteSettings } from "@/components/CatalogProvider";
 import { useCartStore } from "@/lib/store";
 import { useCatalog } from "@/components/CatalogProvider";
 import { priceLines } from "@/lib/pricing";
@@ -28,6 +28,7 @@ export function Navbar() {
   const openCart = useCartStore((state) => state.openCart);
   const catalog = useCatalog();
   const shop = useShopSettings();
+  const site = useSiteSettings();
   const priced = hydrated ? priceLines(catalog, items).filter((line) => line != null) : [];
   const count = priced.reduce((sum, line) => sum + (line?.quantity ?? 0), 0);
   const total = priced.reduce((sum, line) => sum + (line?.total ?? 0), 0);
@@ -42,7 +43,7 @@ export function Navbar() {
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 md:h-16 md:gap-3 md:px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2">
-          <BrandLogo className="h-9 w-auto max-w-[6.5rem] object-contain md:h-11 md:max-w-[9.5rem]" />
+          <BrandLogo src={site.logo_url} alt={locale === "ar" ? site.legal_name.ar : site.legal_name.en} className="h-9 w-auto max-w-[6.5rem] object-contain md:h-11 md:max-w-[9.5rem]" />
           <span className="hidden min-w-0 leading-tight sm:block">
             {locale === "ar" ? (
               <span className="block truncate text-sm font-bold text-ink" lang="ar">
@@ -89,7 +90,7 @@ export function Navbar() {
             ))}
           </div>
           <a
-            href={quickWhatsappLink(locale, shop.whatsapp_number)}
+            href={quickWhatsappLink(locale, shop.whatsapp_number, locale === "ar" ? shop.name_ar : shop.name_en)}
             target="_blank"
             rel="noreferrer"
             aria-label={t("whatsapp")}

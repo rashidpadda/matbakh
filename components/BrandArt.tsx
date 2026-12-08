@@ -1,11 +1,6 @@
-export function BrandLogo({ className = "h-11 w-auto" }: { className?: string }) {
-  return (
-    <img
-      src="/brand/logo.png"
-      alt="Al Taj Al Ramady Kitchen & Restaurant"
-      className={className}
-    />
-  );
+/** The logo file and its alt text come from the admin "Site & SEO" tab. */
+export function BrandLogo({ className = "h-11 w-auto", src = "/brand/logo.png", alt = "" }: { className?: string; src?: string; alt?: string }) {
+  return <img src={src} alt={alt} className={className} />;
 }
 
 export function LogoMark({ className = "h-10 w-10" }: { className?: string }) {

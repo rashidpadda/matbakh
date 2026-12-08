@@ -22,14 +22,11 @@
     "home": "Al Taj Al Ramady"
   },
   "hero": {
-    "eyebrow": "Al Taj Al Ramady · Kitchen & Restaurant",
-    "title": "Chicken and mutton biryani in Sharjah.",
-    "subtitle": "The board prices are on the card: trays from AED 10, harees from AED 5, and the Ramadan iftar meal at AED 7 with one laban, two dates, and one water.",
     "order": "Order from the board",
     "whatsapp": "Send a tray on WhatsApp",
     "open": "Open now · delivering across Sharjah",
-    "closed": "Closed · service 11:00–23:30",
-    "hours": "Every day, 11:00 to 23:30",
+    "closed": "Closed · service {opens}–{closes}",
+    "hours": "Every day, {opens} to {closes}",
     "showcase": "From the board",
     "showcaseNote": "Chicken biryani and mutton biryani, priced as printed.",
     "slide": "Slide {n}"
@@ -48,11 +45,7 @@
     "subtitle": "Pick the tray size on the card. Iftar meals include one laban, two dates, and one water.",
     "filters": {
       "deals": "Best Deals",
-      "all": "All",
-      "biryani": "Biryani",
-      "pulao": "Pulao",
-      "house": "Harees & Zarda",
-      "iftar": "Iftar"
+      "all": "All"
     },
     "dealsHint": "Pick how many people. Each deal is a decorated thali with water and a cold drink.",
     "orderDeal": "Order this deal",
@@ -75,9 +68,6 @@
     "spicy": "Spicy"
   },
   "catering": {
-    "eyebrow": "Ramadan & trays",
-    "title": "Send the board order on WhatsApp.",
-    "subtitle": "Choose the dish and the printed size. Iftar meals are AED 7 with one laban, two dates, and one water. Ask for Irfan.",
     "stepDish": "Dish",
     "stepSize": "Size on the board",
     "stepDetails": "When",
@@ -116,9 +106,7 @@
       "p4": "4 people",
       "p6": "6 people",
       "p10": "10 people"
-    },
-    "pageTitle": "Order a tray from the board.",
-    "pageSubtitle": "Tell us the dish and the size. WhatsApp opens with the details filled in."
+    }
   },
   "cart": {
     "title": "Your order",
@@ -153,11 +141,10 @@
     "subtitle": "Choose the area in the cart. The fee updates before you pay.",
     "fee": "Delivery fee",
     "hours": "Kitchen hours",
-    "hoursBody": "11:00–23:30, Asia/Dubai, every day.",
+    "hoursBody": "{opens}–{closes}, Asia/Dubai, every day.",
     "outside": "Areas outside these Sharjah zones can be sent as a WhatsApp tray inquiry."
   },
   "footer": {
-    "blurb": "Al Taj Al Ramady Kitchen & Restaurant. Biryani, pulao, harees, zarda, and Ramadan iftar meals.",
     "visit": "Kitchen",
     "openIn": "Open in",
     "mapsGoogle": "Google Maps",
@@ -165,7 +152,7 @@
     "mapsApple": "Apple Maps",
     "maps2gis": "2GIS",
     "mapsOther": "Other apps",
-    "hours": "Daily 11:00–23:30",
+    "hours": "Daily {opens}–{closes}",
     "explore": "Explore",
     "order": "Order",
     "zones": "{count} Sharjah zones"
@@ -270,5 +257,22 @@
     "lookup": "Check the order number and mobile.",
     "notfound": "No order matches that number and mobile.",
     "generic": "Something went wrong. Try again."
+  },
+  "pages": {
+    "iftarBoxesTitle": "Iftar boxes on the board",
+    "orderFromBoard": "Order from the board",
+    "menu": "Menu",
+    "breadcrumb": "Breadcrumb",
+    "soldOut": "Sold out",
+    "ramadanOffers": "Ramadan offers",
+    "addedToCart": "Added to the cart",
+    "addToCart": "Add to cart",
+    "bookWhatsapp": "Book on WhatsApp",
+    "dishIn": "{name} in {city}",
+    "errorTitle": "This page did not load.",
+    "errorBody": "It is usually a weak connection. Your cart is safe.",
+    "retry": "Try again",
+    "backHome": "Back to the menu",
+    "loading": "Loading"
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Spinner } from "@/components/ui/Spinner";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
@@ -263,6 +264,7 @@ function CartPanel() {
               </p>
             ) : null}
             <button type="submit" className={`${btnPrimary} w-full`} disabled={pending}>
+              {pending ? <Spinner /> : null}
               {pending ? t("processing") : method === "cod" ? t("placeCod") : t("placeCard")}
             </button>
           </form>
@@ -318,6 +320,7 @@ function StripeStep({
       <PaymentElement />
       {error ? <p className="text-sm text-ink">{errors(error as "generic")}</p> : null}
       <button className={`${btnPrimary} mt-auto`} disabled={pending || !stripe}>
+        {pending ? <Spinner /> : null}
         {pending ? t("processing") : t("pay")}
       </button>
       <button type="button" className={btnGhost} onClick={onClose}>

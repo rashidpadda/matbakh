@@ -2,12 +2,14 @@ import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
 import { revalidatePath, updateTag } from "next/cache";
-import { BRANCH_ID, categories } from "@/lib/seed-data";
+import { BRANCH_ID } from "@/lib/seed-data";
+import { loadCategories } from "@/lib/server/categories";
 import { getStaffRole } from "@/lib/server/auth";
 import { personDeals, type PersonDeal } from "@/lib/catering";
 import { defaultOffers, readStoreFile, resolveDeals, seedBranchSettings, writeStoreFile } from "@/lib/server/store-file";
 import { createStaffWriter, ourBranchIsInSupabase } from "@/lib/supabase";
-import type { BranchSettings, MenuItem, MenuOverride, Offer } from "@/lib/types";
+import type { TextOverrides } from "@/lib/text-overrides";
+import type { BranchSettings, Category, MenuItem, MenuOverride, Offer, SiteSettings } from "@/lib/types";
 
 const editableTags = ["bestseller", "chicken", "mutton", "spicy"] as const;
 
@@ -20,12 +22,13 @@ export function refreshStorefront() {
   updateTag("menu");
   updateTag("offers");
   updateTag("branch");
+  updateTag("site");
   for (const locale of ["en", "ar"]) {
-    revalidatePath(`/${locale}`);
-    revalidatePath(`/${locale}/ramadan-offers`);
-    revalidatePath(`/${locale}/zones`);
-    revalidatePath(`/${locale}/catering`);
+    revalidatePath(`/${locale}`, "layout");
+    revalidatePath(`/${locale}/menu/[slug]`, "page");
   }
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/manifest.webmanifest");
 }
 
 export function slugify(value: string) {
@@ -39,6 +42,14 @@ export function slugify(value: string) {
 export function mergeTags(previous: string[], selected: string[]) {
   const kept = previous.filter((tag) => !editableTags.includes(tag as (typeof editableTags)[number]));
   return [...new Set([...kept, ...selected.filter((tag) => editableTags.includes(tag as (typeof editableTags)[number]))])];
+}
+
+/** After Supabase accepts a save, drop the local copy so it cannot shadow the newer row. */
+async function clearLocal(key: "offers" | "branch" | "site" | "text" | "categories") {
+  const store = await readStoreFile();
+  if (store[key] == null) return;
+  store[key] = null;
+  await writeStoreFile(store);
 }
 
 async function kitchenWriter() {
@@ -78,7 +89,8 @@ export async function persistMenuPatch(id: string, patch: MenuOverride) {
 export async function persistNewDish(input: DishInput) {
   const id = randomUUID();
   const slug = uniqueSlug(input.name_en, input.takenSlugs);
-  const item = buildItem(id, slug, input);
+  const tags = await dishTags(input.category_id, input.tags);
+  const item = buildItem(id, slug, { ...input, tags });
   const writer = await kitchenWriter();
   if (writer) {
     const row = {
@@ -94,7 +106,7 @@ export async function persistNewDish(input: DishInput) {
       is_deg_or_catering: input.is_deg_or_catering,
       serves_pax: input.serves_pax,
       is_available: input.is_available,
-      tags: dishTags(input.category_id, input.tags),
+      tags: await dishTags(input.category_id, input.tags),
     };
     let result = await writer.from("menu_items").insert({ ...row, slug, serves_pax_ar: input.serves_pax_ar });
     if (result.error && /slug|serves_pax_ar/.test(result.error.message)) {
@@ -146,6 +158,7 @@ export async function persistOffers(offers: Offer[], replace: boolean) {
           await writer.from("offers").delete().eq("branch_id", BRANCH_ID).not("id", "in", `(${ids.map((id) => `"${id}"`).join(",")})`);
         }
       }
+      await clearLocal("offers");
       refreshStorefront();
       return { ok: true as const };
     }
@@ -194,12 +207,60 @@ export async function persistBranch(settings: BranchSettings) {
       .eq("id", BRANCH_ID)
       .select("id");
     if (!error && data?.length) {
+      await clearLocal("branch");
       refreshStorefront();
       return { ok: true as const };
     }
   }
   const store = await readStoreFile();
   store.branch = settings;
+  await writeStoreFile(store);
+  refreshStorefront();
+  return { ok: true as const };
+}
+
+export async function persistSiteSettings(settings: SiteSettings) {
+  const writer = await kitchenWriter();
+  if (writer) {
+    const { error } = await writer
+      .from("site_settings")
+      .upsert({ branch_id: BRANCH_ID, data: settings, updated_at: new Date().toISOString() })
+      .select("branch_id");
+    if (!error) {
+      await clearLocal("site");
+      refreshStorefront();
+      return { ok: true as const };
+    }
+    // A project without migration 004 keeps the settings in the local file below.
+    if (!/relation|schema cache|site_settings/i.test(error.message)) {
+      return { ok: false as const, error: "save" as const };
+    }
+  }
+  const store = await readStoreFile();
+  store.site = settings;
+  await writeStoreFile(store);
+  refreshStorefront();
+  return { ok: true as const };
+}
+
+export async function persistTextOverrides(overrides: TextOverrides) {
+  const writer = await kitchenWriter();
+  if (writer) {
+    const { error } = await writer
+      .from("site_settings")
+      .upsert({ branch_id: BRANCH_ID, messages: overrides, updated_at: new Date().toISOString() })
+      .select("branch_id");
+    if (!error) {
+      await clearLocal("text");
+      refreshStorefront();
+      return { ok: true as const };
+    }
+    if (!/relation|schema cache|site_settings|messages/i.test(error.message)) {
+      return { ok: false as const, error: "save" as const };
+    }
+  }
+  const store = await readStoreFile();
+  store.text = overrides;
   await writeStoreFile(store);
   refreshStorefront();
   return { ok: true as const };
@@ -233,8 +294,29 @@ export function seedSettings() {
   return seedBranchSettings();
 }
 
-export function knownCategory(id: string) {
-  return categories.some((category) => category.id === id);
+export async function knownCategory(id: string) {
+  return (await loadCategories()).some((category) => category.id === id);
+}
+
+/** Saves the whole category list. Removed categories are deleted; the caller already checked they are empty. */
+export async function persistCategories(next: Category[], removed: string[]) {
+  const writer = await kitchenWriter();
+  if (writer) {
+    const rows = next.map((category) => ({ ...category, branch_id: BRANCH_ID }));
+    const { error } = await writer.from("categories").upsert(rows);
+    if (!error) {
+      if (removed.length) await writer.from("categories").delete().eq("branch_id", BRANCH_ID).in("id", removed);
+      await clearLocal("categories");
+      refreshStorefront();
+      return { ok: true as const };
+    }
+    return { ok: false as const, error: "save" as const };
+  }
+  const store = await readStoreFile();
+  store.categories = next;
+  await writeStoreFile(store);
+  refreshStorefront();
+  return { ok: true as const };
 }
 
 type DishInput = {
@@ -280,17 +362,10 @@ function withOptional(row: Record<string, unknown>, patch: MenuOverride) {
   };
 }
 
-function dishTags(categoryId: string, tags: string[]) {
-  const category = categoryId.endsWith("0001")
-    ? "iftar"
-    : categoryId.endsWith("0002")
-      ? "biryani"
-      : categoryId.endsWith("0003")
-        ? "pulao"
-        : categoryId.endsWith("0004")
-          ? "house"
-          : null;
-  return category ? [...new Set([...tags, category])] : tags;
+/** A dish carries its category's slug as a tag, which drives spice options and the Ramadan page. */
+async function dishTags(categoryId: string, tags: string[]) {
+  const category = (await loadCategories()).find((entry) => entry.id === categoryId);
+  return category ? [...new Set([...tags, category.slug])] : tags;
 }
 
 function uniqueSlug(name: string, taken: string[]) {
@@ -300,7 +375,7 @@ function uniqueSlug(name: string, taken: string[]) {
 }
 
 function buildItem(id: string, slug: string, input: DishInput): MenuItem {
-  const rice = input.category_id.endsWith("0002") || input.category_id.endsWith("0003");
+  const rice = input.tags.includes("biryani") || input.tags.includes("pulao");
   return {
     id,
     branch_id: BRANCH_ID,
@@ -316,7 +391,7 @@ function buildItem(id: string, slug: string, input: DishInput): MenuItem {
     serves_pax: input.serves_pax,
     serves_pax_ar: input.serves_pax_ar,
     is_available: input.is_available,
-    tags: dishTags(input.category_id, input.tags),
+    tags: input.tags,
     portions: [{ id: "each", label_en: input.serves_pax || "Each", label_ar: input.serves_pax_ar || "الحبة", price_aed: input.base_price_aed }],
     kind: input.is_deg_or_catering ? "deg" : rice ? "chicken" : "side",
     allows_spice: rice,

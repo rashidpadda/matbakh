@@ -1,20 +1,15 @@
-import { branch } from "@/lib/seed-data";
 import type { Locale } from "@/lib/types";
 
-export function restaurantPhone() {
-  const raw = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || branch.whatsapp_number;
-  return raw.replace(/\D/g, "");
-}
-
-export function whatsappLink(text: string, phone = restaurantPhone()) {
+/** The number always comes from the admin's branch settings. */
+export function whatsappLink(text: string, phone: string) {
   return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
 }
 
-export function quickWhatsappLink(locale: Locale, phone = restaurantPhone()) {
+export function quickWhatsappLink(locale: Locale, phone: string, brand: string) {
   const text =
     locale === "ar"
-      ? "السلام عليكم، أبغى أستفسر عن طلب من التاج الرمادي."
-      : "Hello Al Taj Al Ramady, I would like to ask about an order.";
+      ? `السلام عليكم، أبغى أستفسر عن طلب من ${brand}.`
+      : `Hello ${brand}, I would like to ask about an order.`;
   return whatsappLink(text, phone);
 }
 
@@ -30,11 +25,11 @@ export type CateringInquiry = {
   includes?: string;
 };
 
-export function cateringInquiryLink(locale: Locale, inquiry: CateringInquiry) {
+export function cateringInquiryLink(locale: Locale, inquiry: CateringInquiry, phone: string, brand: string) {
   const text =
     locale === "ar"
       ? [
-          "التاج الرمادي — طلب من اللوحة",
+          `${brand} — طلب من اللوحة`,
           `الطبق: ${inquiry.dish}`,
           `الحجم: ${inquiry.size}`,
           `الحرارة: ${inquiry.spice}`,
@@ -46,7 +41,7 @@ export function cateringInquiryLink(locale: Locale, inquiry: CateringInquiry) {
           inquiry.notes ? `ملاحظات: ${inquiry.notes}` : "",
         ]
       : [
-          "Al Taj Al Ramady — board order",
+          `${brand} — board order`,
           `Dish: ${inquiry.dish}`,
           `Size: ${inquiry.size}`,
           `Spice: ${inquiry.spice}`,
@@ -57,5 +52,5 @@ export function cateringInquiryLink(locale: Locale, inquiry: CateringInquiry) {
           `Board price: ${inquiry.estimate}`,
           inquiry.notes ? `Notes: ${inquiry.notes}` : "",
         ];
-  return whatsappLink(text.filter(Boolean).join("\n"));
+  return whatsappLink(text.filter(Boolean).join("\n"), phone);
 }

@@ -5,11 +5,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { advanceOrder } from "@/app/actions/checkout";
 import { isTodayInDubai, formatAed, formatWhen } from "@/lib/format";
 import { isKitchenVisible } from "@/lib/pricing";
-import { deliveryZones } from "@/lib/seed-data";
 import { createBrowserSupabase } from "@/lib/supabase-browser";
-import type { Locale, OrderRecord, OrderStatus } from "@/lib/types";
+import type { Locale, OrderRecord, OrderStatus, DeliveryZone } from "@/lib/types";
 
-export function KitchenBoard({ initialOrders, mode }: { initialOrders: OrderRecord[]; mode: "supabase" | "file" }) {
+export function KitchenBoard({ initialOrders, mode, zones }: { initialOrders: OrderRecord[]; mode: "supabase" | "file"; zones: DeliveryZone[] }) {
   const t = useTranslations("kitchen");
   const status = useTranslations("status");
   const payment = useTranslations("payment");
@@ -79,6 +78,7 @@ export function KitchenBoard({ initialOrders, mode }: { initialOrders: OrderReco
       <div className="mt-5 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {active.map((order) => (
           <Ticket
+                zones={zones}
             key={order.id}
             order={order}
             locale={locale}
@@ -113,6 +113,7 @@ export function KitchenBoard({ initialOrders, mode }: { initialOrders: OrderReco
 
 function Ticket({
   order,
+  zones,
   locale,
   statusLabel,
   payLabel,
@@ -122,6 +123,7 @@ function Ticket({
   delivered,
 }: {
   order: OrderRecord;
+  zones: DeliveryZone[];
   locale: Locale;
   statusLabel: string;
   payLabel: string;
@@ -130,7 +132,7 @@ function Ticket({
   dispatch: string;
   delivered: string;
 }) {
-  const zone = deliveryZones.find((entry) => entry.id === order.delivery_area);
+  const zone = zones.find((entry) => entry.id === order.delivery_area);
   const area = zone ? (locale === "ar" ? zone.name_ar : zone.name_en) : order.delivery_area;
   const next =
     order.order_status === "new"

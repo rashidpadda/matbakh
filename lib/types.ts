@@ -176,3 +176,68 @@ export type CheckoutInput = {
   notes: string;
   paymentMethod: PaymentMethod;
 };
+
+/** One string in both languages. */
+export type Localized = { en: string; ar: string };
+
+export type FaqEntry = {
+  id: string;
+  question: Localized;
+  answer: Localized;
+};
+
+/** Search snippet plus the visible heading and intro of one public page. */
+export type PageCopy = {
+  seo_title: Localized;
+  seo_description: Localized;
+  eyebrow: Localized;
+  heading: Localized;
+  intro: Localized;
+};
+
+export type PageKey = "home" | "ramadan" | "catering";
+
+/** The few site fields client components need. Keeps page copy and FAQs out of every page payload. */
+export type ClientSite = Pick<SiteSettings, "legal_name" | "city" | "latitude" | "longitude" | "map_url" | "logo_url">;
+
+/** Everything the admin controls about the public site, its SEO, and its structured data. */
+export type SiteSettings = {
+  legal_name: Localized;
+  city: Localized;
+  postal_code: string;
+  country_code: string;
+  latitude: number;
+  longitude: number;
+  map_url: string;
+  /** 24h "HH:MM" in Asia/Dubai. A closing time earlier than opening runs past midnight. */
+  opens: string;
+  closes: string;
+  price_range: string;
+  cuisines: string[];
+  service_areas: string[];
+  keywords: Localized;
+  social_links: string[];
+  og_image_url: string;
+  logo_url: string;
+  /** Square image for the browser tab and home screen. Empty uses the built-in brand mark. */
+  favicon_url: string;
+  theme_color: string;
+  google_verification: string;
+  bing_verification: string;
+  ramadan_banner_enabled: boolean;
+  ramadan_banner: { eyebrow: Localized; heading: Localized; cta: Localized };
+  footer_blurb: Localized;
+  /** "{name}" and "{city}" and "{brand}" are filled in per dish. */
+  dish_title_template: Localized;
+  pages: Record<PageKey, PageCopy>;
+  faq_heading: { eyebrow: Localized; heading: Localized };
+  faqs: FaqEntry[];
+};
+
+export type Category = {
+  id: string;
+  slug: string;
+  name_en: string;
+  name_ar: string;
+  sort_order: number;
+};

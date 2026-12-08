@@ -2,19 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { shimmer } from "@/lib/shimmer";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { useCatalog, useDeals } from "@/components/CatalogProvider";
+import { useCatalog, useCategories, useDeals, useDishSeo } from "@/components/CatalogProvider";
 import { useCartStore } from "@/lib/store";
 import { boardPortions, isPersonPortion } from "@/lib/persons";
 import { addons } from "@/lib/seed-data";
 import { formatAed, formatKg } from "@/lib/format";
 import { btnPrimary } from "@/lib/styles";
-import { dishAlt, findSeoItem } from "@/lib/site-config";
 import type { Locale, MenuItem, SpiceLevel } from "@/lib/types";
 
-const filters = ["deals", "all", "biryani", "pulao", "house", "iftar"] as const;
-type Filter = (typeof filters)[number];
+/** "deals", "all", or a category id. Category chips come from the admin's category list. */
+type Filter = string;
 
 export function MenuSection() {
   const t = useTranslations("menu");
@@ -23,6 +23,7 @@ export function MenuSection() {
   const locale = useLocale() as Locale;
   const items = useCatalog();
   const deals = useDeals();
+  const categories = useCategories().filter((category) => items.some((item) => item.category_id === category.id));
   const [filter, setFilter] = useState<Filter>("all");
   const visible = items.filter((item) => matches(item, filter));
 
@@ -52,7 +53,11 @@ export function MenuSection() {
         <p className="rise mt-3 max-w-2xl text-mute [animation-delay:100ms]">{filter === "deals" ? t("dealsHint") : t("subtitle")}</p>
       </div>
       <div className="chip-row sticky top-28 z-30 -mx-4 mt-6 flex gap-2 overflow-x-auto bg-white/95 px-4 py-2 backdrop-blur md:top-16">
-        {filters.map((key) => (
+        {[
+          { key: "deals", label: t("filters.deals") },
+          { key: "all", label: t("filters.all") },
+          ...categories.map((category) => ({ key: category.id, label: locale === "ar" ? category.name_ar : category.name_en })),
+        ].map(({ key, label }) => (
           <button
             key={key}
             type="button"
@@ -62,7 +67,7 @@ export function MenuSection() {
             }`}
             aria-pressed={filter === key}
           >
-            {t(`filters.${key}`)}
+            {label}
           </button>
         ))}
       </div>
@@ -70,7 +75,7 @@ export function MenuSection() {
         <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {deals.map((deal) => (
             <article key={deal.id} className="flex flex-col overflow-hidden rounded-[28px] border border-line bg-white shadow-card">
-              <Image
+              <Image placeholder={shimmer}
                 src={deal.image}
                 alt={catering("dealIncludes")}
                 width={640}
@@ -108,11 +113,7 @@ export function MenuSection() {
 function matches(item: MenuItem, filter: Filter) {
   if (filter === "deals") return false;
   if (filter === "all") return true;
-  if (filter === "iftar") return item.tags.includes("iftar");
-  if (filter === "house") return item.tags.includes("house");
-  if (item.tags.includes("iftar")) return false;
-  if (filter === "biryani") return item.tags.includes("biryani");
-  return item.tags.includes("pulao");
+  return item.category_id === filter;
 }
 
 function DishCard({
@@ -133,7 +134,7 @@ function DishCard({
   const [spice, setSpice] = useState<SpiceLevel>("medium");
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [added, setAdded] = useState(false);
-  const name = locale === "ar" ? item.name_ar : item.name_en;
+  const dishSeo = useDishSeo();
   const description = locale === "ar" ? item.description_ar : item.description_en;
   const serves = locale === "ar" ? item.serves_pax_ar : item.serves_pax;
   const soldOut = !item.is_available;
@@ -156,9 +157,9 @@ function DishCard({
     >
       <div className="relative overflow-hidden bg-[#f4f1ec]">
         {item.image_url ? (
-          <Image
+          <Image placeholder={shimmer}
             src={item.image_url}
-            alt={dishAlt(locale, item.name_en, item.name_ar)}
+            alt={dishSeo.alt(locale, item)}
             width={800}
             height={640}
             sizes="(min-width: 1280px) 360px, (min-width: 640px) 50vw, 100vw"
@@ -180,7 +181,7 @@ function DishCard({
           </span>
         )}
       </div>
-      <Link href={`/menu/${findSeoItem(item.slug)?.seoSlug ?? item.slug}`} className="block bg-[#ffe14a] px-4 py-3 text-center">
+      <Link href={dishSeo.href(item)} className="block bg-[#ffe14a] px-4 py-3 text-center">
         <h3 className="text-2xl font-bold leading-tight text-ink" dir="rtl" style={{ fontFamily: "var(--font-arabic)" }}>
           {item.name_ar}
         </h3>
@@ -302,13 +303,23 @@ function DishCard({
                 setAdded(true);
                 window.setTimeout(() => setAdded(false), 1200);
               }}
-              className={`${btnPrimary} w-full`}
+              aria-live="polite"
+              className={`${btnPrimary} w-full ${added ? "added-flash !bg-whatsapp" : ""}`}
             >
+              {added ? <CheckIcon /> : null}
               {soldOut ? label("soldOut") : added ? label("added") : label("add")}
             </button>
           )}
         </div>
       </div>
     </article>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="check-draw h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
   );
 }

@@ -10,12 +10,23 @@ import {
   persistNewDish,
   persistDeals,
   persistOffers,
+  persistSiteSettings,
+  persistTextOverrides,
+  persistCategories,
+  slugify,
   requireAdmin,
   saveUploadedImage,
 } from "@/lib/server/menu-admin";
 import { updateOrderStatus } from "@/lib/server/orders";
 import type { PersonDeal } from "@/lib/catering";
-import type { BranchSettings, DeliveryZone, MenuItem, Offer, OfferCta, OrderStatus } from "@/lib/types";
+import { normalizeSiteSettings } from "@/lib/site-settings-schema";
+import { cleanOverride, flattenMessages, type TextOverrides } from "@/lib/text-overrides";
+import en from "@/messages/en.json";
+import ar from "@/messages/ar.json";
+import { loadCategories } from "@/lib/server/categories";
+import { loadCatalog } from "@/lib/server/catalog";
+import type { Category } from "@/lib/types";
+import type { BranchSettings, DeliveryZone, MenuItem, Offer, OfferCta, OrderStatus, SiteSettings } from "@/lib/types";
 
 const statuses: OrderStatus[] = ["new", "preparing", "out_for_delivery", "delivered", "cancelled"];
 
@@ -26,7 +37,7 @@ type DishSaveResult =
 
 export async function saveDish(input: DishForm): Promise<DishSaveResult> {
   if (!(await requireAdmin())) return { ok: false as const, error: "auth" as const };
-  const parsed = parseDish(input);
+  const parsed = await parseDish(input);
   if (!parsed.ok) return parsed;
   if (input.id) {
     const tags = mergeTags(input.previousTags ?? [], parsed.tags);
@@ -86,6 +97,67 @@ export async function saveBranchSettings(input: BranchSettings) {
   return persistBranch(settings);
 }
 
+export async function saveSiteSettings(input: SiteSettings) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "auth" as const };
+  if (!input || typeof input !== "object") return { ok: false as const, error: "site" as const };
+  const settings = normalizeSiteSettings(input);
+  const saved = await persistSiteSettings(settings);
+  return saved.ok ? { ok: true as const, settings } : saved;
+}
+
+/**
+ * Saves the full set of interface text edits. Keys that do not exist, edits that match the original,
+ * and edits with unknown placeholders are dropped. Returns the keys that were refused.
+ */
+export async function saveTextOverrides(input: TextOverrides) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "auth" as const };
+  if (!input || typeof input !== "object") return { ok: false as const, error: "text" as const };
+  const base = { en: flattenMessages(en), ar: flattenMessages(ar) };
+  const clean: TextOverrides = {};
+  const refused: string[] = [];
+  for (const [key, value] of Object.entries(input)) {
+    if (!(key in base.en) || !value || typeof value !== "object") continue;
+    const entry: { en?: string; ar?: string } = {};
+    for (const locale of ["en", "ar"] as const) {
+      const raw = value[locale];
+      if (raw == null || raw === "" || raw === base[locale][key]) continue;
+      const text = cleanOverride(base[locale][key] ?? base.en[key], raw);
+      if (text) entry[locale] = text;
+      else refused.push(`${key} (${locale})`);
+    }
+    if (entry.en || entry.ar) clean[key] = entry;
+  }
+  if (refused.length) return { ok: false as const, error: "placeholders" as const, refused };
+  const saved = await persistTextOverrides(clean);
+  return saved.ok ? { ok: true as const, overrides: clean } : saved;
+}
+
+export async function saveCategories(input: Array<Pick<Category, "id" | "name_en" | "name_ar">>) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "auth" as const };
+  if (!Array.isArray(input) || input.length === 0 || input.length > 40) return { ok: false as const, error: "categories" as const };
+  const [current, items] = await Promise.all([loadCategories(), loadCatalog()]);
+  const byId = new Map(current.map((category) => [category.id, category]));
+  const taken = new Set<string>();
+  const next: Category[] = [];
+  for (const [index, raw] of input.entries()) {
+    const name_en = String(raw?.name_en ?? "").trim().slice(0, 80);
+    const name_ar = String(raw?.name_ar ?? "").trim().slice(0, 80) || name_en;
+    if (name_en.length < 2) return { ok: false as const, error: "name" as const };
+    const existing = raw.id ? byId.get(raw.id) : undefined;
+    // Existing slugs never change: dish tags and the Ramadan page depend on them.
+    let slug = existing?.slug ?? slugify(name_en);
+    while (taken.has(slug)) slug = `${slug}-${index + 1}`;
+    taken.add(slug);
+    next.push({ id: existing?.id ?? randomUUID(), slug, name_en, name_ar, sort_order: index + 1 });
+  }
+  const kept = new Set(next.map((category) => category.id));
+  const removed = current.filter((category) => !kept.has(category.id)).map((category) => category.id);
+  const inUse = removed.filter((id) => items.some((item) => item.category_id === id));
+  if (inUse.length) return { ok: false as const, error: "in-use" as const, ids: inUse };
+  const saved = await persistCategories(next, removed);
+  return saved.ok ? { ok: true as const, categories: next } : saved;
+}
+
 export async function setAdminOrderStatus(id: string, status: OrderStatus) {
   if (!(await requireAdmin())) return { ok: false as const, error: "auth" as const };
   if (!statuses.includes(status)) return { ok: false as const, error: "status" as const };
@@ -118,7 +190,7 @@ function parsePrice(value: number) {
   return Math.round(price * 100) / 100;
 }
 
-function parseDish(input: DishForm) {
+async function parseDish(input: DishForm) {
   const name_en = input.name_en.trim();
   const name_ar = input.name_ar.trim() || name_en;
   const description_en = input.description_en.trim();
@@ -127,7 +199,7 @@ function parseDish(input: DishForm) {
   const serves_pax_ar = input.serves_pax_ar.trim() || serves_pax;
   const price = parsePrice(input.base_price_aed);
   if (name_en.length < 2 || name_ar.length < 2) return { ok: false as const, error: "name" as const };
-  if (!knownCategory(input.category_id)) return { ok: false as const, error: "category" as const };
+  if (!(await knownCategory(input.category_id))) return { ok: false as const, error: "category" as const };
   if (price == null) return { ok: false as const, error: "price" as const };
   const tags = input.tags.filter((tag) => ["bestseller", "chicken", "mutton", "spicy"].includes(tag));
   const patch = {
@@ -189,8 +261,10 @@ function cleanBranch(input: BranchSettings): BranchSettings | null {
   if (address_en.length < 8 || address_ar.length < 8) return null;
   if (whatsapp_number.length < 10 || whatsapp_number.length > 15) return null;
   const zones: DeliveryZone[] = [];
-  for (const zone of input.delivery_zones) {
-    const id = zone.id.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+  for (const [index, zone] of input.delivery_zones.entries()) {
+    // New areas arrive without an id; derive a stable one from the English name.
+    let id = (zone.id || zone.name_en).trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") || `area-${index + 1}`;
+    while (zones.some((entry) => entry.id === id)) id = `${id}-${index + 1}`;
     const fee = Number(zone.fee_aed);
     if (!id || !zone.name_en.trim() || !Number.isFinite(fee) || fee < 0 || fee > 200) return null;
     zones.push({ id, name_en: zone.name_en.trim(), name_ar: zone.name_ar.trim() || zone.name_en.trim(), fee_aed: Math.round(fee * 100) / 100 });
