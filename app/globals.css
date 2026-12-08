@@ -445,6 +445,61 @@ html[dir="rtl"] .nav-progress {
   }
 }
 
+/* Hero slider */
+.slider-arrow {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  border: 1px solid var(--color-line, #e5e7eb);
+  background: #fff;
+  color: var(--color-ink, #0f172a);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+  transition: background-color 0.2s, color 0.2s, transform 0.2s, border-color 0.2s;
+}
+.slider-arrow:hover {
+  background: var(--color-ink, #0f172a);
+  border-color: var(--color-ink, #0f172a);
+  color: #fff;
+}
+.slider-arrow:active {
+  transform: scale(0.92);
+}
+.slider-arrow:focus-visible {
+  outline: 2px solid var(--color-saffron, #f97316);
+  outline-offset: 2px;
+}
+
+@keyframes slide-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.slide-progress {
+  transform-origin: left center;
+  animation-name: slide-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+@keyframes slide-label {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.slide-label {
+  animation: slide-label 0.4s ease both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -463,7 +518,9 @@ html[dir="rtl"] .nav-progress {
   }
 
   .skeleton,
-  .img-shimmer {
+  .img-shimmer,
+  .slide-progress,
+  .slide-label {
     animation: none !important;
   }
 }

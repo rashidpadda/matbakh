@@ -29,7 +29,11 @@
     "hours": "Every day, {opens} to {closes}",
     "showcase": "From the board",
     "showcaseNote": "Chicken biryani and mutton biryani, priced as printed.",
-    "slide": "Slide {n}"
+    "slide": "Slide {n}",
+    "prev": "Previous slide",
+    "next": "Next slide",
+    "viewDish": "View dish",
+    "orderDeal": "Order this tray"
   },
   "trust": {
     "commission": "0% app commission",
